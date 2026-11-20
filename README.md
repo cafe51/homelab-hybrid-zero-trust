@@ -172,10 +172,10 @@ flowchart TB
 ### 7. 🔄 Pipeline Bidirecional de Rastreio e Importação (Blackhole & Canonical Title Bridge)
 - **O Desafio:** Em setups desacoplados de Blackhole via Google Drive, o Radarr/Sonarr apenas salva o `.magnet` sem saber o InfoHash de imediato. Além disso, no retorno, arquivos internos com nomes em cirílico, sem ano ou fora do padrão de releases costumavam ser rejeitados pelo parser do Radarr com o erro `Unknown Movie`, ficando retidos indefinidamente na pasta `Downloads_Concluidos`.
 - **A Solução Completa (Ida e Volta):**
-  1. *No Grab (Ida):* Scripts no Radarr/Sonarr (`radarr_tmdb.sh` e `sonarr_ids.sh`) geram arquivos sidecar com o ID do TMDB/TVDB (`.tmdb.txt`) **e com o Título Canônico oficial formatado** (`.title.txt`, ex: `Captain Fantastic (2016)`).
+  1. *No Grab (Ida):* Scripts no Radarr/Sonarr (`radarr_tmdb.sh` e `sonarr_ids.sh`) geram arquivos sidecar com o ID do TMDB/TVDB (`.tmdb.txt`/`.tvdb.txt`) **e com o Título Canônico oficial formatado** (`.title.txt`). Para filmes, o formato é `Nome do Filme (Ano)` (ex: `Captain Fantastic (2016)`); para séries, o `sonarr_ids.sh` monta um identificador estruturado com temporada/episódio, qualidade, release group e caracteres sanitizados (ex: `Nome da Série - S01E05 [WEBDL-1080p]-Grupo`, `S01E05-E06` ou `Season 1 S01`, com fallback em `$sonarr_release_title` sanitizado), evitando que múltiplos episódios caiam na mesma pasta ou sejam bloqueados pelo parser do Sonarr (`Unable to parse download`).
   2. *Na Borda (Processamento):* O `worker.sh` no Android intercepta o pacote, extrai o **InfoHash Base32** diretamente do `.magnet` e mapeia em `mappings/<HASH>.tmdb.txt` e `mappings/<HASH>.title.txt`.
   3. *Telemetria:* A API do dashboard Flask lê `mappings/` e injeta `"tmdbId": "..."` no JSON de telemetria, permitindo pareamento imediato de posters no Fladder.
-  4. *Na Conclusão (Volta):* Ao terminar o download, o `upload_gdrive.sh` consulta o InfoHash na base local de `mappings/` e encapsula o upload na pasta canônica `Downloads_Concluidos/<Titulo_Canonico_Ano>/`. O Radarr/Sonarr lê o nome canônico da pasta, faz a correspondência automática instantânea e importa a mídia com 100% de sucesso, prevenindo retenções no Blackhole.
+  4. *Na Conclusão (Volta):* Ao terminar o download, o `upload_gdrive.sh` consulta o InfoHash na base local de `mappings/` e encapsula o upload na pasta canônica `Downloads_Concluidos/<Pasta_Canonica>/`. O Radarr/Sonarr lê o nome canônico da pasta, faz a correspondência automática instantânea e importa a mídia com 100% de sucesso, prevenindo retenções no Blackhole.
 
 ---
 
@@ -218,7 +218,7 @@ Este projeto foi integralmente concebido e desenvolvido utilizando o fluxo de **
 ├── loop.sh                         # Loop infinito do orquestrador de borda (executado via tmux)
 ├── upload_gdrive.sh                # Gatilho pós-download com auto-extração (7z), validação de vídeo, lock (flock) e envio MD5
 ├── radarr_tmdb.sh                  # Custom Script do Radarr para exportação de TMDB ID e título canônico
-├── sonarr_ids.sh                   # Custom Script do Sonarr para exportação de TVDB/TMDB IDs e título
+├── sonarr_ids.sh                   # Custom Script do Sonarr para exportação de TVDB/TMDB IDs e título canônico estruturado (SxxExx/Season)
 ├── start_servers.sh                # Inicializador de todos os daemons e serviços do Worker
 ├── backup_termux.sh                # Automação de snapshot semanal do sistema Android
 ├── backup_openwebui.sh             # Backup dedicado da base de dados do Open-WebUI
