@@ -17,6 +17,7 @@ tar \
     --exclude='./home/storage' \
     --exclude='./home/*.log' \
     --exclude='./home/.backup_*' \
+    --exclude='./home/.vpn_*' \
     --exclude='./home/.cache' \
     --exclude='*.sock' \
     --exclude='*.sock*' \

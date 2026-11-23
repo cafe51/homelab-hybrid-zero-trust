@@ -32,6 +32,7 @@ todoHomelab.txt
 *.lock
 *.sock
 *.pid
+.vpn_*
 
 # --- Archives & Snapshots ---
 *.tar.gz
