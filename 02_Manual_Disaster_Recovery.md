@@ -144,6 +144,24 @@ ssh worker
 | **Serviços ao final** | Todos (proxy + workers + transmission) | Apenas SSH |
 | **Uso típico** | Celular zerado, reconstrução total | Scripts perdidos, recuperação rápida |
 
+### Configuração e Recuperação da PIA VPN no Android
+
+Ao reconfigurar o app da **Private Internet Access (PIA)** no Android após uma restauração, valide as configurações abaixo:
+- **Sistema Android (`Configurações → Rede e Internet → VPN → PIA`):** ativar **VPN sempre ativa** (`always_on_vpn_app`) e **Bloquear conexões sem VPN** (`always_on_vpn_lockdown=1` — Kill Switch de kernel).
+- **Protocolo:** `WireGuard` (região `Brazil`).
+- **Networks (`Settings → Networks`):**
+  - **DNS:** configurar **DNS personalizado** com `1.1.1.1` (primário) e `1.0.0.1` (secundário). As consultas continuam 100% dentro do túnel `tun0` (com DNS-over-TLS), evitando falhas/respostas `REFUSED` do DNS interno `10.0.0.243` da PIA Brasil.
+  - **Request Port Forwarding:** ativado.
+
+> [!TIP]
+> **Recuperação de loop de reconexão / túneis WireGuard zumbis:**
+> Após meses de uptime contínuo ou múltiplas reconexões, o processo da PIA pode vazar interfaces `/dev/tun` antigas (`tun0`..`tunN`) e manter cache de servidores desatualizados, entrando em loop (verde → amarelo piscando). Em vez de alternar o botão na tela, force o encerramento limpo via root (o Kill Switch do kernel permanece bloqueando qualquer vazamento do Transmission durante o processo):
+> ```bash
+> su -c "am force-stop com.privateinternetaccess.android"
+> # Reabrir o app para atualizar a lista de servidores e reconectar limpo em tun0:
+> su -c "am start -n com.privateinternetaccess.android/com.kape.vpn.MainActivity"
+> ```
+
 ---
 
 ## 🖥️ Configurações de BIOS e Wake-on-LAN (PC Desktop)

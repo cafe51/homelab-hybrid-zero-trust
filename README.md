@@ -160,7 +160,7 @@ flowchart TB
 
 ### 6. 🔋 Otimização de Hardware 24/7 & Kernel Android
 - **Segurança Térmica com AccA (Root):** O módulo de controle de carga AccA foi configurado para ciclar a bateria entre 70% e 75% (`pause_capacity=75`, `resume_capacity=70`). Isso ativa o **Battery Idle Mode**, onde a energia da tomada alimenta diretamente o processador, evitando estufamento e degradação da bateria ao operar 24/7.
-- **Isolamento de Redes no Android:** A PIA VPN opera via Android VpnService nativo com Kill Switch ("Block connections without VPN"). O Tailscale roda paralelamente em modo userspace (`--tun=userspace-networking --socks5-server=localhost:1055`), contornando a limitação nativa do Android de 1 VPN por vez.
+- **Isolamento de Redes no Android:** A PIA VPN opera via Android VpnService nativo (WireGuard, região Brasil, Port Forwarding ativo) com Kill Switch ("Block connections without VPN") e **DNS personalizado (`1.1.1.1` / `1.0.0.1`)** encapsulado dentro do túnel `tun0` (DNS-over-TLS), blindando contra indisponibilidade do DNS interno `10.0.0.243` da PIA. O Tailscale roda paralelamente em modo userspace (`--tun=userspace-networking --socks5-server=localhost:1055`), contornando a limitação nativa do Android de 1 VPN por vez.
 - **Wrapper Anti-Zumbi do Transmission:** Script transparente em `/data/data/com.termux/files/usr/bin/transmission-daemon` que executa `kill -9` em instâncias órfãs na memória antes de iniciar novos daemons.
 - **Desempenho de Peers sem Sobrecarga de Roteador:** Limite de 1000 conexões globais no Transmission. Como todo o tráfego passa encapsulado pelo túnel criptografado `tun0` da VPN, o roteador residencial enxerga apenas 1 conexão contínua, sem estourar tabelas NAT.
 - **Uploads Sequenciais com `flock` & Validação MD5:** O script `upload_gdrive.sh` utiliza um lock de arquivo (`flock $HOME/upload.lock`) para enfileirar uploads pesados via Rclone multithread (`--transfers=4`). O arquivo local só é excluído após confirmação do **Checksum MD5** e tamanho exato junto à API do Google Drive.
@@ -256,7 +256,7 @@ Este projeto foi integralmente concebido e desenvolvido utilizando o fluxo de **
 - **🔒 Provedor de VPN Comercial:**
   - Assinatura com suporte a OpenVPN/WireGuard (ex: *Private Internet Access - PIA*, *Mullvad*, *ProtonVPN*).
   - **Na VPS:** Credenciais preenchidas no `.env` para os contêineres `gluetun` (túneis internacionais para os indexadores e FlareSolverr).
-  - **No Android:** App da VPN rodando com a opção nativa de sistema *"Bloquear conexões sem VPN" (Kill Switch)* ativada para blindagem do tráfego P2P.
+  - **No Android:** App da VPN rodando em WireGuard com a opção nativa de sistema *"Bloquear conexões sem VPN" (Kill Switch)* ativada para blindagem do tráfego P2P, *Request Port Forwarding* ativo e **DNS personalizado (`1.1.1.1` / `1.0.0.1`)** configurado em *Settings → Networks → DNS* (roteado integralmente via `tun0`).
 - **🌐 Rede Mesh (Zero Trust):**
   - Conta no **Tailscale** conectando a VPS (`100.x.x.x`), o Worker Android (via modo userspace) e seus dispositivos pessoais.
 
