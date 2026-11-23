@@ -148,18 +148,23 @@ ssh worker
 
 Ao reconfigurar o app da **Private Internet Access (PIA)** no Android após uma restauração, valide as configurações abaixo:
 - **Sistema Android (`Configurações → Rede e Internet → VPN → PIA`):** ativar **VPN sempre ativa** (`always_on_vpn_app`) e **Bloquear conexões sem VPN** (`always_on_vpn_lockdown=1` — Kill Switch de kernel).
+- **Exceção de bateria (Doze):** colocar a PIA na whitelist de economia de energia via root:
+  ```bash
+  su -c "dumpsys deviceidle whitelist +com.privateinternetaccess.android"
+  ```
 - **Protocolo:** `WireGuard` (região `Brazil`).
+- **General (`Settings → General`):** ativar **Launch on System Startup**, **Connect on Launch** e **Connect on app update** (permite reconexão automática sem toque na tela após reboot ou `am force-stop` do watchdog).
 - **Networks (`Settings → Networks`):**
   - **DNS:** configurar **DNS personalizado** com `1.1.1.1` (primário) e `1.0.0.1` (secundário). As consultas continuam 100% dentro do túnel `tun0` (com DNS-over-TLS), evitando falhas/respostas `REFUSED` do DNS interno `10.0.0.243` da PIA Brasil.
   - **Request Port Forwarding:** ativado.
+  - **Allow LAN Traffic:** ativado (mantém o SSH local pela rede Wi-Fi na porta `8022` acessível mesmo com a VPN conectada, como contingência caso o Tailscale caia).
 
 > [!TIP]
-> **Recuperação de loop de reconexão / túneis WireGuard zumbis:**
-> Após meses de uptime contínuo ou múltiplas reconexões, o processo da PIA pode vazar interfaces `/dev/tun` antigas (`tun0`..`tunN`) e manter cache de servidores desatualizados, entrando em loop (verde → amarelo piscando). Em vez de alternar o botão na tela, force o encerramento limpo via root (o Kill Switch do kernel permanece bloqueando qualquer vazamento do Transmission durante o processo):
+> **Auto-cura automática (`vpn_watchdog.sh`) e recuperação manual:**
+> O script `vpn_watchdog.sh` (integrado ao `loop.sh`) monitora continuamente a saúde do `tun0` (conectividade, DNS e vazamento de interfaces `tun*` zumbis) e executa um reinício preventivo semanal aos domingos às 04:00. Para diagnóstico ou recuperação manual sob demanda:
 > ```bash
-> su -c "am force-stop com.privateinternetaccess.android"
-> # Reabrir o app para atualizar a lista de servidores e reconectar limpo em tun0:
-> su -c "am start -n com.privateinternetaccess.android/com.kape.vpn.MainActivity"
+> bash ~/vpn_watchdog.sh --status          # Consulta saúde do túnel, FDs e Kill Switch
+> bash ~/vpn_watchdog.sh --force-refresh   # Encerra (am force-stop) e reconecta a PIA de forma limpa
 > ```
 
 ---

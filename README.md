@@ -160,7 +160,8 @@ flowchart TB
 
 ### 6. 🔋 Otimização de Hardware 24/7 & Kernel Android
 - **Segurança Térmica com AccA (Root):** O módulo de controle de carga AccA foi configurado para ciclar a bateria entre 70% e 75% (`pause_capacity=75`, `resume_capacity=70`). Isso ativa o **Battery Idle Mode**, onde a energia da tomada alimenta diretamente o processador, evitando estufamento e degradação da bateria ao operar 24/7.
-- **Isolamento de Redes no Android:** A PIA VPN opera via Android VpnService nativo (WireGuard, região Brasil, Port Forwarding ativo) com Kill Switch ("Block connections without VPN") e **DNS personalizado (`1.1.1.1` / `1.0.0.1`)** encapsulado dentro do túnel `tun0` (DNS-over-TLS), blindando contra indisponibilidade do DNS interno `10.0.0.243` da PIA. O Tailscale roda paralelamente em modo userspace (`--tun=userspace-networking --socks5-server=localhost:1055`), contornando a limitação nativa do Android de 1 VPN por vez.
+- **Isolamento de Redes no Android:** A PIA VPN opera via Android VpnService nativo (WireGuard, região Brasil, Port Forwarding, *Allow LAN Traffic* e *Connect on Launch* ativos, na whitelist do Doze) com Kill Switch ("Block connections without VPN") e **DNS personalizado (`1.1.1.1` / `1.0.0.1`)** encapsulado dentro do túnel `tun0` (DNS-over-TLS), blindando contra indisponibilidade do DNS interno `10.0.0.243` da PIA. O Tailscale roda paralelamente em modo userspace (`--tun=userspace-networking --socks5-server=localhost:1055`), contornando a limitação nativa do Android de 1 VPN por vez.
+- **Watchdog de Auto-Cura da VPN (`vpn_watchdog.sh`):** Integrado ao `loop.sh`, monitora o túnel `tun0` sem overhead de root no estado saudável. Em caso de perda sustentada de conectividade/DNS (3 ciclos) ou vazamento de túneis WireGuard zumbis (`> 1` interface `tun*` por 2 ciclos), confirma que o Wi-Fi residencial (`wlan0`) tem internet e executa `am force-stop` + `am start` silenciosamente com a tela apagada (mantendo o Kill Switch ativo o tempo todo), além de realizar um reinício preventivo semanal aos domingos às 04:00 (pós-backup) para renovar a lista de servidores.
 - **Wrapper Anti-Zumbi do Transmission:** Script transparente em `/data/data/com.termux/files/usr/bin/transmission-daemon` que executa `kill -9` em instâncias órfãs na memória antes de iniciar novos daemons.
 - **Desempenho de Peers sem Sobrecarga de Roteador:** Limite de 1000 conexões globais no Transmission. Como todo o tráfego passa encapsulado pelo túnel criptografado `tun0` da VPN, o roteador residencial enxerga apenas 1 conexão contínua, sem estourar tabelas NAT.
 - **Uploads Sequenciais com `flock` & Validação MD5:** O script `upload_gdrive.sh` utiliza um lock de arquivo (`flock $HOME/upload.lock`) para enfileirar uploads pesados via Rclone multithread (`--transfers=4`). O arquivo local só é excluído após confirmação do **Checksum MD5** e tamanho exato junto à API do Google Drive.
@@ -216,6 +217,7 @@ Este projeto foi integralmente concebido e desenvolvido utilizando o fluxo de **
 ├── queue_manager.py                # Cérebro de alocação de disco, semáforo, detecção de poisoned swarms e filtro pré-download
 ├── worker.sh                       # Sincronizador de magnets/sidecars e resolvedor de InfoHash
 ├── loop.sh                         # Loop infinito do orquestrador de borda (executado via tmux)
+├── vpn_watchdog.sh                 # Watchdog de auto-cura da PIA VPN (tun0, DNS, anti-zumbi e refresh semanal)
 ├── upload_gdrive.sh                # Gatilho pós-download com auto-extração (7z), validação de vídeo, lock (flock) e envio MD5
 ├── radarr_tmdb.sh                  # Custom Script do Radarr para exportação de TMDB ID e título canônico
 ├── sonarr_ids.sh                   # Custom Script do Sonarr para exportação de TVDB/TMDB IDs e título canônico estruturado (SxxExx/Season)
@@ -256,7 +258,7 @@ Este projeto foi integralmente concebido e desenvolvido utilizando o fluxo de **
 - **🔒 Provedor de VPN Comercial:**
   - Assinatura com suporte a OpenVPN/WireGuard (ex: *Private Internet Access - PIA*, *Mullvad*, *ProtonVPN*).
   - **Na VPS:** Credenciais preenchidas no `.env` para os contêineres `gluetun` (túneis internacionais para os indexadores e FlareSolverr).
-  - **No Android:** App da VPN rodando em WireGuard com a opção nativa de sistema *"Bloquear conexões sem VPN" (Kill Switch)* ativada para blindagem do tráfego P2P, *Request Port Forwarding* ativo e **DNS personalizado (`1.1.1.1` / `1.0.0.1`)** configurado em *Settings → Networks → DNS* (roteado integralmente via `tun0`).
+  - **No Android:** App da VPN rodando em WireGuard com a opção nativa de sistema *"Bloquear conexões sem VPN" (Kill Switch)* ativada para blindagem do tráfego P2P, *Request Port Forwarding*, *Allow LAN Traffic* (acesso SSH local de contingência), *Connect on Launch*, exceção de bateria (Doze) e **DNS personalizado (`1.1.1.1` / `1.0.0.1`)** configurado em *Settings → Networks → DNS* (roteado integralmente via `tun0`).
 - **🌐 Rede Mesh (Zero Trust):**
   - Conta no **Tailscale** conectando a VPS (`100.x.x.x`), o Worker Android (via modo userspace) e seus dispositivos pessoais.
 
