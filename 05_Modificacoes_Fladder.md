@@ -122,3 +122,59 @@ Além de viabilizar a telemetria visual de progresso no Fladder, o pipeline de s
   2. O `worker.sh` arquiva esse mapeamento em `mappings/<HASH>.title.txt`.
   3. No gatilho de conclusão, o `upload_gdrive.sh` lê o hash, recupera o nome canônico e sobe o arquivo encapsulado dentro de `Downloads_Concluidos/<Pasta_Canonica>/`.
   4. O Radarr e o Sonarr leem o nome da pasta canônica em vez do nome do arquivo interno, identificando filmes, episódios individuais e season packs imediatamente e realizando a importação de forma 100% autônoma.
+
+---
+
+## 7. Tag de Diretor na Página de Detalhes de Filmes
+
+**Objetivo:**
+Exibir uma tag visual com o nome do(s) diretor(es) diretamente no cabeçalho da página de detalhes de filmes — tanto nos filmes já presentes na Biblioteca (Jellyfin) quanto nos filmes do catálogo de Descoberta (Jellyseerr / Seerr) — aproveitando os dados que já vêm na resposta original das APIs, sem requisições adicionais.
+
+**Lógica Utilizada:**
+- **Biblioteca (Jellyfin):** A requisição `GET /Users/{userId}/Items/{itemId}` já retorna `BaseItemDto.people` com `PersonKind.director`, exposto por `details.overview.directors`. A tela extrai, deduplica por nome (case-insensitive) e limita a até 3 diretores, exibindo cada um em um `SimpleLabel` (`Diretor: <Nome>`). Como o `SimpleLabel` recebeu suporte opcional a `onTap` (envolvido por `FocusButton`), clicar na tag na Biblioteca abre a tela `PersonDetailScreen` do diretor.
+- **Descobrir (Jellyseerr / Seerr):** A requisição `movieDetails` já retorna `credits.crew`. Em `SeerrDetailsModel`, foi adicionado o getter `directors` filtrando **exatamente** `person.role.toLowerCase().trim() == 'director'` (evitando `person.type == PersonKind.director`, pois `_mapCrewKind` usa `.contains('director')` e acabaria incluindo *Assistant Director*, *Art Director*, *Director of Photography*, etc.), também deduplicado por nome e limitado a até 3 tags exibidas junto às tags de lançamento (`Cinema:`, `Digital:`, `Disco:`). No Seerr as tags não são clicáveis, pois os IDs vêm do TMDB e não do Jellyfin.
+
+**Principais Arquivos Modificados:**
+- `lib/screens/details_screens/components/overview_header.dart`: Adicionado parâmetro opcional `onTap` em `SimpleLabel` utilizando `FocusButton`.
+- `lib/screens/details_screens/movie_detail_screen.dart`: Renderização das tags clicáveis de diretor na Biblioteca (Jellyfin).
+- `lib/providers/seerr/seerr_details_provider.dart`: Adicionado getter `directors` em `SeerrDetailsModel` filtrando exatamente pelo cargo `director`.
+- `lib/screens/seerr/seerr_details_screen.dart`: Renderização das tags de diretor para filmes (`SeerrMediaType.movie`).
+
+---
+
+## 8. Distribuição e Atualização Automática (Obtainium + Repositório APT)
+
+**Objetivo:**
+Permitir atualizar o JAPHEFLIX (Fladder personalizado) com um toque no celular Android (via **Obtainium**, sem precisar pagar conta do Google Play Console) e diretamente pelo gerenciador de pacotes do Ubuntu (`sudo apt update && sudo apt upgrade`), a partir de uma única tag `v*` enviada ao GitHub (`cafe51/fladder-personalizado`).
+
+**Alterações no CI/CD (`.github/workflows/build.yml`):**
+- **Releases publicadas direto (`draft: false`):** O job `create_release` foi ajustado para não criar rascunho em tags de release, tornando a nova versão imediatamente visível para o Obtainium.
+- **Resiliência do `create_release`:** Passou a exigir sucesso apenas dos builds principais (`build-android`, `build-windows` e `build-linux`), usando `if: needs.<job>.result == 'success'` nos artefatos opcionais (`build-macos`, `build-ios`, `build-web`, `build-linux-flatpak`) para evitar que o cancelamento de um runner secundário impeça a publicação da release.
+- **Jobs externos desabilitados:** `release_play_console` e `release_web` foram desativados (`if: false`) neste fork pessoal por não utilizarem credenciais da Play Store e para evitar sobrescrever a branch `gh-pages`.
+- **Empacotamento `.deb` (`build-linux`):** Gera o pacote `japheflix_<versao>_amd64.deb` instalando o bundle em `/opt/japheflix/`, wrappers em `/usr/bin/japheflix` e `/usr/bin/fladder`, ícone em `/usr/share/icons/hicolor/512x512/apps/japheflix.png`, atalho em `/usr/share/applications/japheflix.desktop`, `Provides: fladder, fladder-personalizado` e dependências compatíveis com Ubuntu 24.04/26.04 (`libgtk-3-0t64 | libgtk-3-0`, `libmpv2 | libmpv1`, `libepoxy0`, `libasound2t64 | libasound2`).
+- **Repositório APT assinado (`publish_apt_repo`):** Em builds de release (`v*`), baixa o `.deb` gerado, importa a chave privada GPG (RSA-4096) do secret `APT_GPG_PRIVATE_KEY` do GitHub, gera `Packages`/`Packages.gz` e `Release` assinado com SHA-256 (`Release.gpg` e `InRelease`, compatível com `apt` 3.x / Sequoia `sqv`), e publica como branch órfã `gh-pages` via GitHub Pages (`https://cafe51.github.io/fladder-personalizado`).
+
+**Guia de Configuração (Celular e Ubuntu / Disaster Recovery):**
+- **Android (Obtainium):**
+  - Baixar em `https://github.com/ImranR98/Obtainium/releases/latest` (arquivo `app-arm64-v8a-release.apk`).
+  - Adicionar app apontando para `https://github.com/cafe51/fladder-personalizado` (repositório público; opcionalmente filtrar por `arm64-v8a`).
+- **Ubuntu / Debian (`apt`):**
+  ```bash
+  sudo install -d -m 755 /etc/apt/keyrings
+  curl -fsSL https://cafe51.github.io/fladder-personalizado/japheflix.gpg | sudo tee /etc/apt/keyrings/japheflix.gpg >/dev/null
+  sudo chmod 644 /etc/apt/keyrings/japheflix.gpg
+
+  sudo tee /etc/apt/sources.list.d/japheflix.sources >/dev/null <<'EOF'
+  Types: deb
+  URIs: https://cafe51.github.io/fladder-personalizado
+  Suites: stable
+  Components: main
+  Architectures: amd64
+  Signed-By: /etc/apt/keyrings/japheflix.gpg
+  EOF
+
+  sudo apt update && sudo apt install -y japheflix
+  ```
+- **Notas operacionais:**
+  - Caso exista um atalho local antigo em `~/.local/share/applications/japheflix.desktop` (ex.: apontando para um `.AppImage`), ele tem prioridade no menu do GNOME e deve ser removido para que `/usr/share/applications/japheflix.desktop` assuma.
+  - O GitHub desativa automaticamente workflows após **60 dias sem atividade** no repositório (`disabled_inactivity`). Se passar mais de 2 meses sem commits, reative o workflow `Build Fladder` na aba *Actions* (ou com `gh workflow enable`) antes de enviar uma nova tag `v*`.
