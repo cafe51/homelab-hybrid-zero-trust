@@ -92,6 +92,7 @@ Aqui está o que acontece na prática, com todas as engrenagens de segurança fu
 * [x] **Descompactação automática de archives (`7-Zip`) e achatamento de pastas (*flattening*) com validação recursiva de vídeo e auto-failback de malwares via API REST.**
 * [x] **Redundância aprimorada de Wake-on-LAN (`wol-pc.py`) e flush preventivo de disco em desligamentos remotos (`pc-remote.py`).**
 * [x] **Blindagem e auto-cura escalonada da PIA VPN (`vpn_watchdog.sh` em 3 níveis: force-stop, reset Wi-Fi `svc wifi` e *region bounce* `AR ↔ BR`, mais DNS `1.1.1.1`/`1.0.0.1` via DoT no `tun0` + *Allow LAN Traffic* + *Connect on Launch* + Doze whitelist + reinício preventivo semanal aos domingos às 04:00 + contingência `ssh worker-lan`).**
+* [x] **Resiliência da frota Gluetun na Oracle VM (`UPDATER_PERIOD=360h` + volumes persistentes `/home/ubuntu/configs/gluetun-{us,nl,uk}:/gluetun` para renovação automática dos IPs da PIA, `gluetun-nl` ajustado para `DE Frankfurt` por estabilidade de túnel/MTU e `depends_on: gluetun-nl` no `brazuca-proxy`).**
 
 ## 🚨 Disaster Recovery (Botões de Emergência)
 

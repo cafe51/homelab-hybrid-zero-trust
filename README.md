@@ -122,11 +122,12 @@ flowchart TB
 
 ### 3. 🌍 Frota Multi-VPN & Roteamento por Tags no Prowlarr
 - **3 Túneis VPN Independentes:** O `docker-compose.yml` gerencia 3 instâncias isoladas do Gluetun com seus respectivos FlareSolverrs:
-  - `gluetun-us` + `flaresolverr-us` (Estados Unidos)
-  - `gluetun-nl` + `flaresolverr-nl` (Holanda)
-  - `gluetun-uk` + `flaresolverr-uk` (Reino Unido)
+  - `gluetun-us` + `flaresolverr-us` (Estados Unidos — `US East`)
+  - `gluetun-nl` + `flaresolverr-nl` (Europa Continental — `DE Frankfurt`, preservando o hostname `gluetun-nl`)
+  - `gluetun-uk` + `flaresolverr-uk` (Reino Unido — `UK London`)
+- **Auto-Atualização de Servidores PIA (`UPDATER_PERIOD=360h`):** Cada instância do Gluetun monta um volume persistente dedicado (`/home/ubuntu/configs/gluetun-{us,nl,uk}:/gluetun`) e atualiza automaticamente a lista de IPs da PIA a cada 15 dias, prevenindo quedas por rotação de servidores OpenVPN.
 - **Roteamento Dinâmico:** Os indexadores no Prowlarr são taggeados individualmente (`proxy-us`, `proxy-nl`, `proxy-uk` ou `proxy-residencial`). Se um provedor internacional bloquear determinada região, basta alternar a tag no painel sem reiniciar nenhum container.
-- **Minisservidor Anti-Bloqueio Nginx (`brazuca-proxy`):** Intercepta checagens de saúde do Prowlarr para feeds específicos de séries que falham em requisições sintéticas, respondendo com falso-positivo para manter o status sempre verde sem interferir nas buscas reais.
+- **Minisservidor Anti-Bloqueio Nginx (`brazuca-proxy`):** Com `depends_on: gluetun-nl` e `network_mode: "container:gluetun-nl"`, intercepta checagens de saúde do Prowlarr para feeds específicos de séries que falham em requisições sintéticas, respondendo com falso-positivo para manter o status sempre verde sem interferir nas buscas reais.
 
 ---
 

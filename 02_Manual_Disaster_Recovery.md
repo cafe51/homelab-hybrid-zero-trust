@@ -13,6 +13,7 @@ Toda a pasta `/home/ubuntu/configs` é backupeada. Isso inclui:
 - A "planta baixa" do servidor (`docker-compose.yml`).
 - Os bancos de dados e configurações internas de todos os aplicativos (Radarr, Sonarr, Prowlarr, Jellyseerr, NPM, etc).
 - Certificados SSL do Nginx Proxy Manager.
+- As listas persistentes de servidores da PIA dos 3 túneis Gluetun (`gluetun-us`, `gluetun-nl`, `gluetun-uk`).
 - A configuração do servidor anti-bloqueio Nginx do Brazuca TV (`brazuca-proxy`).
 
 > [!NOTE]
@@ -74,6 +75,13 @@ Como você mudou de máquina, a única coisa que realmente mudou foi o seu ender
 - **DuckDNS:** Se o novo servidor tiver um IP Público diferente da Oracle original, o contêiner do DuckDNS vai automaticamente atualizar seu domínio (`yourdomain.duckdns.org`) em menos de 5 minutos, apontando para a nova máquina. Apenas aguarde.
 - **Tailscale:** O Tailscale no novo servidor precisará ser logado e autenticado novamente. Rode `sudo tailscale up` na máquina nova para ingressá-la na sua malha. *Atenção:* Como o IP `100.x.x.x` da máquina nova será diferente da antiga, você deve abrir o `docker-compose.yml`, procurar onde estava o IP `100.x.x.x` antigo nas portas expostas e substituir pelo seu NOVO IP do Tailscale, rodando `docker compose up -d` em seguida para aplicar a mudança.
 - **Montagem do Google Drive:** Lembre-se de configurar a montagem contínua do Google Drive (o script de Rclone mount) no servidor novo, pois o Jellyfin precisa da pasta `/home/ubuntu/GoogleDrive` pronta para ler os filmes.
+- **Lista de servidores PIA no Gluetun (Cold-Start):** Os túneis `gluetun-*` já renovam automaticamente os IPs da PIA a cada 15 dias (`UPDATER_PERIOD=360h`) usando os volumes `/home/ubuntu/configs/gluetun-*`. Caso um túnel fique `unhealthy` com `EHOSTUNREACH` / `TLS handshake failed` após muito tempo parado (o que impede o Jellyseerr/Fladder de consultar o TMDB), force a atualização dos servidores da PIA e reinicie os túneis:
+  ```bash
+  docker run --rm -v /home/ubuntu/configs/gluetun-us:/gluetun qmcgaw/gluetun update -providers "private internet access" -minratio 0.5
+  sudo cp -a /home/ubuntu/configs/gluetun-us/servers/"private internet access.json" /home/ubuntu/configs/gluetun-us/servers/manifest.json /home/ubuntu/configs/gluetun-nl/servers/
+  sudo cp -a /home/ubuntu/configs/gluetun-us/servers/"private internet access.json" /home/ubuntu/configs/gluetun-us/servers/manifest.json /home/ubuntu/configs/gluetun-uk/servers/
+  cd /home/ubuntu/configs && docker compose up -d --force-recreate gluetun-us gluetun-nl gluetun-uk && docker compose up -d --force-recreate brazuca-proxy
+  ```
 
 ---
 

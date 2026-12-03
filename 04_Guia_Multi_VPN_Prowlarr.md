@@ -3,11 +3,11 @@
 A sua infraestrutura foi atualizada com sucesso! O seu arquivo `docker-compose.yml` agora gerencia uma frota de 3 túneis VPN independentes e 3 Resolvedores do Cloudflare.
 
 ## Contêineres no Ar
-- `gluetun-us` + `flaresolverr-us` (Estados Unidos)
-- `gluetun-nl` + `flaresolverr-nl` (Holanda)
-- `gluetun-uk` + `flaresolverr-uk` (Reino Unido)
+- `gluetun-us` + `flaresolverr-us` (Estados Unidos — `US East`)
+- `gluetun-nl` + `flaresolverr-nl` (Europa Continental — `DE Frankfurt`, mantendo o hostname `gluetun-nl` e a tag `proxy-nl` para compatibilidade com Prowlarr e `brazuca-proxy`)
+- `gluetun-uk` + `flaresolverr-uk` (Reino Unido — `UK London`)
 
-Os outros aplicativos (`radarr`, `sonarr`, `jellyseerr`, `torrent-indexer`) estão configurados para usar o túnel dos EUA por padrão, garantindo proteção total. O `prowlarr` foi liberado dessa regra global para poder rotear livremente.
+Os outros aplicativos (`radarr`, `sonarr`, `jellyseerr`, `bazarr`, `recyclarr`) estão configurados para usar o túnel `gluetun-us` por padrão, garantindo proteção total. O `prowlarr` foi liberado dessa regra global para poder rotear livremente.
 
 ## Como configurar no Prowlarr
 
@@ -79,3 +79,20 @@ Para garantir máxima compatibilidade e evitar que os rigorosos testes de saúde
 - Adicione o **Brazuca Movies** e o **Brazuca TV** separadamente no Prowlarr.
 - Selecione a tag do proxy que você preferir (ex: `proxy-nl`) para *ambos*. O nosso servidor anti-bloqueio respeita integralmente a rota da sua tag!
 - Nunca use o indexador antigo "Brazuca" genérico, pois ele fatalmente falhará no Health Check do Prowlarr e ficará vermelho.
+
+---
+
+## Manutenção e Atualização Automática de Servidores PIA (Gluetun)
+
+A Private Internet Access (PIA) rotaciona periodicamente os IPs dos seus servidores OpenVPN. Se a lista de servidores embutida na imagem do Gluetun ficar defasada, os túneis entram em loop de `EHOSTUNREACH` / `TLS handshake failed` (derrubando o Discovery do Jellyseerr/Fladder e os apps `*arr` que dependem do `gluetun-us`).
+
+Para evitar esse problema:
+- Cada instância do Gluetun usa **`UPDATER_PERIOD=360h`** (atualização automática a cada 15 dias, conforme recomendação oficial da wiki do Gluetun) e um volume dedicado persistente em `/home/ubuntu/configs/gluetun-{us,nl,uk}:/gluetun`, garantindo que a lista `/gluetun/servers/` sobreviva a reinícios e entre no backup diário.
+- O `brazuca-proxy` possui `depends_on: [gluetun-nl]` para respeitar a ordem de recriação do namespace de rede compartilhado (`network_mode: "container:gluetun-nl"`).
+- **Recuperação manual (cold-start):** caso algum túnel fique preso sem conectar antes de conseguir rodar o updater interno, atualize a lista da PIA diretamente no volume e reinicie os túneis:
+  ```bash
+  docker run --rm -v /home/ubuntu/configs/gluetun-us:/gluetun qmcgaw/gluetun update -providers "private internet access" -minratio 0.5
+  sudo cp -a /home/ubuntu/configs/gluetun-us/servers/"private internet access.json" /home/ubuntu/configs/gluetun-us/servers/manifest.json /home/ubuntu/configs/gluetun-nl/servers/
+  sudo cp -a /home/ubuntu/configs/gluetun-us/servers/"private internet access.json" /home/ubuntu/configs/gluetun-us/servers/manifest.json /home/ubuntu/configs/gluetun-uk/servers/
+  cd /home/ubuntu/configs && docker compose restart gluetun-us gluetun-nl gluetun-uk
+  ```

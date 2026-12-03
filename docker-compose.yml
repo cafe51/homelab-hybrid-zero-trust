@@ -62,8 +62,11 @@ services:
       - OPENVPN_PASSWORD=${OPENVPN_PASSWORD}
       - SERVER_REGIONS=US East
       - HTTPPROXY=on
+      - UPDATER_PERIOD=360h
     ports:
       - "127.0.0.1:8888:8888/tcp"
+    volumes:
+      - /home/ubuntu/configs/gluetun-us:/gluetun
     restart: unless-stopped
 
   gluetun-nl:
@@ -76,10 +79,14 @@ services:
       - VPN_TYPE=${VPN_TYPE:-openvpn}
       - OPENVPN_USER=${OPENVPN_USER}
       - OPENVPN_PASSWORD=${OPENVPN_PASSWORD}
-      - SERVER_REGIONS=Netherlands
+      # Mantém hostname gluetun-nl para compatibilidade com Prowlarr/brazuca-proxy; usando DE Frankfurt por estabilidade do túnel
+      - SERVER_REGIONS=DE Frankfurt
       - HTTPPROXY=on
+      - UPDATER_PERIOD=360h
     ports:
       - "127.0.0.1:8889:8888/tcp"
+    volumes:
+      - /home/ubuntu/configs/gluetun-nl:/gluetun
     restart: unless-stopped
 
   gluetun-uk:
@@ -94,8 +101,11 @@ services:
       - OPENVPN_PASSWORD=${OPENVPN_PASSWORD}
       - SERVER_REGIONS=UK London
       - HTTPPROXY=on
+      - UPDATER_PERIOD=360h
     ports:
       - "127.0.0.1:8890:8888/tcp"
+    volumes:
+      - /home/ubuntu/configs/gluetun-uk:/gluetun
     restart: unless-stopped
 
   flaresolverr-us:
@@ -176,6 +186,8 @@ services:
   brazuca-proxy:
     image: nginx:alpine
     container_name: brazuca-proxy
+    depends_on:
+      - gluetun-nl
     network_mode: "container:gluetun-nl"
     volumes:
       - /home/ubuntu/configs/brazuca-proxy/nginx.conf:/etc/nginx/nginx.conf:ro
