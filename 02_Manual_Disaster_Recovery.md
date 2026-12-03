@@ -157,13 +157,13 @@ Ao reconfigurar o app da **Private Internet Access (PIA)** no Android após uma 
 - **Networks (`Settings → Networks`):**
   - **DNS:** configurar **DNS personalizado** com `1.1.1.1` (primário) e `1.0.0.1` (secundário). As consultas continuam 100% dentro do túnel `tun0` (com DNS-over-TLS), evitando falhas/respostas `REFUSED` do DNS interno `10.0.0.243` da PIA Brasil.
   - **Request Port Forwarding:** ativado.
-  - **Allow LAN Traffic:** ativado (mantém o SSH local pela rede Wi-Fi na porta `8022` acessível mesmo com a VPN conectada, como contingência caso o Tailscale caia).
+  - **Allow LAN Traffic:** ativado (mantém o SSH local pela rede Wi-Fi na porta `8022` acessível mesmo com a VPN conectada, via `ssh worker-lan` em `192.168.0.3:8022`, como contingência caso o Tailscale caia).
 
 > [!TIP]
-> **Auto-cura automática (`vpn_watchdog.sh`) e recuperação manual:**
-> O script `vpn_watchdog.sh` (integrado ao `loop.sh`) monitora continuamente a saúde do `tun0` (conectividade, DNS e vazamento de interfaces `tun*` zumbis) e executa um reinício preventivo semanal aos domingos às 04:00. Para diagnóstico ou recuperação manual sob demanda:
+> **Auto-cura automática escalonada (`vpn_watchdog.sh`) e recuperação manual:**
+> O script `vpn_watchdog.sh` (integrado ao `loop.sh`) monitora continuamente a saúde do `tun0` (conectividade, DNS e vazamento de interfaces `tun*` zumbis), aplica recuperação escalonada em 3 níveis mantendo o Kill Switch ativo (**Nível 1:** `force-stop` + *Connect on Launch*/toque; **Nível 2:** reset de Wi-Fi `svc wifi` + Nível 1; **Nível 3:** *region bounce* `AR → BR` via `uiautomator`, mantendo contingência em `AR` com retorno automático a `BR` após 1h) e executa um reinício preventivo semanal aos domingos às 04:00. Para diagnóstico ou recuperação manual sob demanda:
 > ```bash
-> bash ~/vpn_watchdog.sh --status          # Consulta saúde do túnel, FDs e Kill Switch
+> bash ~/vpn_watchdog.sh --status          # Consulta saúde do túnel, FDs, escalonamento e Kill Switch
 > bash ~/vpn_watchdog.sh --force-refresh   # Encerra (am force-stop) e reconecta a PIA de forma limpa
 > ```
 
