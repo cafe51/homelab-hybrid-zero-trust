@@ -178,3 +178,23 @@ Permitir atualizar o JAPHEFLIX (Fladder personalizado) com um toque no celular A
 - **Notas operacionais:**
   - Caso exista um atalho local antigo em `~/.local/share/applications/japheflix.desktop` (ex.: apontando para um `.AppImage`), ele tem prioridade no menu do GNOME e deve ser removido para que `/usr/share/applications/japheflix.desktop` assuma.
   - O GitHub desativa automaticamente workflows após **60 dias sem atividade** no repositório (`disabled_inactivity`). Se passar mais de 2 meses sem commits, reative o workflow `Build Fladder` na aba *Actions* (ou com `gh workflow enable`) antes de enviar uma nova tag `v*`.
+
+---
+
+## 9. Busca Global Direta no Discover (Seerr)
+
+**Objetivo:**
+Eliminar a tela intermediária de busca na biblioteca local (`LibrarySearchScreen`) ao clicar em **Search** no menu de navegação (ou usar o atalho global de busca), abrindo diretamente a busca global online do Discover/Seerr (`SeerrSearchRoute`), reduzindo o atrito no fluxo mais comum de pesquisa.
+
+**Lógica Utilizada:**
+- Sempre que a conta logada tiver credenciais do Seerr configuradas (`user?.seerrCredentials?.isConfigured ?? false`), o botão **Search** da barra lateral, barra superior (layout TV), FAB das abas **Início (`dashboard`)** e **Bibliotecas (`library`)** e o atalho global de teclado (`GlobalHotKeys.search`) navegam diretamente para `SeerrSearchRoute(mode: SeerrSearchMode.search)` (que já abre com foco automático no campo de pesquisa).
+- Caso a conta não tenha Seerr configurado, mantém-se o fallback automático para `LibrarySearchRoute()`.
+- Em `SeerrSearchScreen`, foi adicionado `didUpdateWidget` para garantir que, se o usuário estiver navegando em outro modo do Discover (ex.: `discoverMovies` ou `discoverTv`) e acionar **Search** na barra de navegação, a tela troque corretamente para `SeerrSearchMode.search`.
+- **Fluxos locais preservados:** Clicar nas bibliotecas individuais no menu de navegação (**Filmes**, **Kids**, **Shows**, **Animes**, etc.), usar o botão `"Search <Biblioteca>..."` na aba Bibliotecas e o botão **Filtrar** na aba Favoritos (`LibrarySearchRoute(favourites: true)`) permanecem inalterados.
+
+**Principais Arquivos Modificados:**
+- `lib/screens/home_screen.dart`: Redirecionamento do botão/FAB **Search** em `HomeTabs.dashboard` e `HomeTabs.library`.
+- `lib/widgets/navigation_scaffold/components/side_navigation_bar.dart`: Atualização do fallback `actionButton` na barra lateral (telas internas, detalhes, Sync).
+- `lib/widgets/navigation_scaffold/components/top_navigation_bar.dart`: Atualização do fallback `actionButton` no layout de barra superior (TV).
+- `lib/screens/shared/global_hotkeys.dart`: Atualização do atalho `GlobalHotKeys.search`.
+- `lib/screens/seerr/seerr_search_screen.dart`: Adição de `didUpdateWidget` para alternância de `mode` ao navegar para a rota já aberta.
