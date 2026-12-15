@@ -84,7 +84,7 @@ Aqui está o que acontece na prática, com todas as engrenagens de segurança fu
 * [x] IP do Jellyseerr corrigido via acesso silencioso e bypass do login quebrado.
 * [x] Roteamento de VPN no Prowlarr/FlareSolverr migrado da Holanda para US East e Validado contra bloqueios 403 do Cloudflare do Torrentio.
 * [x] Isolamento de portas `100.x.x.x` do Tailscale testado e funcional.
-* [x] **Backup Automatizado configurado via Cron/Systemd para salvar toda a infraestrutura no Google Drive diariamente.**
+* [x] **Backups Automatizados na Oracle VPS (`backup_configs.sh` diário às 04:00 via systemd timer usando `sudo tar` — incluindo certificados SSL do NPM e chaves ASP.NET, com exclusão de `open-webui` e caches — e `backup_openwebui.sh` diário às 04:30 via cron), ambos com `rclone` endurecido contra HTTP 429 (`--drive-chunk-size 128M`, `--tpslimit 2`, `--retries 5`, `--low-level-retries 10`, `--retries-sleep 30s`) e retenção de 7 dias com `--max-depth 1`.**
 * [x] Qualidade, Limites de Tamanho e Prioridades de Idioma configurados sob Arquitetura Híbrida blindando as customizações do Recyclarr.
 * [x] Cérebro Inteligente (Smart Queue Manager) configurado via `queue_manager.py` para proteger o HD Android de overflows baseando-se em espaço real livre e velocidade de seeds.
 * [x] **Regra de preservação de indexadores russos garantindo áudio original obrigatório (Custom Format `Russo Sem Áudio Original` - ID 48) e bloqueio de imagens de disco (`DVD`/`BR-DISK`).**
@@ -92,7 +92,7 @@ Aqui está o que acontece na prática, com todas as engrenagens de segurança fu
 * [x] **Descompactação automática de archives (`7-Zip`) e achatamento de pastas (*flattening*) com validação recursiva de vídeo e auto-failback de malwares via API REST.**
 * [x] **Redundância aprimorada de Wake-on-LAN (`wol-pc.py`) e flush preventivo de disco em desligamentos remotos (`pc-remote.py`).**
 * [x] **Blindagem e auto-cura escalonada da PIA VPN (`vpn_watchdog.sh` em 3 níveis: force-stop, reset Wi-Fi `svc wifi` e *region bounce* `AR ↔ BR`, mais DNS `1.1.1.1`/`1.0.0.1` via DoT no `tun0` + *Allow LAN Traffic* + *Connect on Launch* + Doze whitelist + reinício preventivo semanal aos domingos às 04:00 + contingência `ssh worker-lan`).**
-* [x] **Resiliência da frota Gluetun na Oracle VM (`UPDATER_PERIOD=360h` + volumes persistentes `/home/ubuntu/configs/gluetun-{us,nl,uk}:/gluetun` para renovação automática dos IPs da PIA, `gluetun-nl` ajustado para `DE Frankfurt` por estabilidade de túnel/MTU e `depends_on: gluetun-nl` no `brazuca-proxy`).**
+* [x] **Resiliência da frota Gluetun na Oracle VM (`UPDATER_PERIOD=360h` + volumes persistentes `/home/ubuntu/configs/gluetun-{us,nl,uk}:/gluetun` + renovação semanal automática da lista da PIA aos domingos integrada ao `backup_configs.sh` antes do reinício da stack, `gluetun-nl` ajustado para `DE Frankfurt` por estabilidade de túnel/MTU e `depends_on: gluetun-nl` no `brazuca-proxy`).**
 
 ## 🚨 Disaster Recovery (Botões de Emergência)
 

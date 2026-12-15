@@ -87,7 +87,8 @@ Para garantir máxima compatibilidade e evitar que os rigorosos testes de saúde
 A Private Internet Access (PIA) rotaciona periodicamente os IPs dos seus servidores OpenVPN. Se a lista de servidores embutida na imagem do Gluetun ficar defasada, os túneis entram em loop de `EHOSTUNREACH` / `TLS handshake failed` (derrubando o Discovery do Jellyseerr/Fladder e os apps `*arr` que dependem do `gluetun-us`).
 
 Para evitar esse problema:
-- Cada instância do Gluetun usa **`UPDATER_PERIOD=360h`** (atualização automática a cada 15 dias, conforme recomendação oficial da wiki do Gluetun) e um volume dedicado persistente em `/home/ubuntu/configs/gluetun-{us,nl,uk}:/gluetun`, garantindo que a lista `/gluetun/servers/` sobreviva a reinícios e entre no backup diário.
+- Cada instância do Gluetun usa **`UPDATER_PERIOD=360h`** e um volume dedicado persistente em `/home/ubuntu/configs/gluetun-{us,nl,uk}:/gluetun`, garantindo que a lista `/gluetun/servers/` sobreviva a reinícios e entre no backup diário.
+- Como o backup diário às `04:00` executa `docker compose stop/start` (zerando o timer em memória de 15 dias do `UPDATER_PERIOD`), o script `backup_configs.sh` realiza automaticamente **todo domingo** a atualização da lista da PIA via `qmcgaw/gluetun update -providers "private internet access" -minratio 0.5` (com `timeout 90` e fallback não-fatal) e sincroniza `private internet access.json` e `manifest.json` entre `gluetun-us`, `gluetun-nl` e `gluetun-uk` antes do reinício da stack.
 - O `brazuca-proxy` possui `depends_on: [gluetun-nl]` para respeitar a ordem de recriação do namespace de rede compartilhado (`network_mode: "container:gluetun-nl"`).
 - **Recuperação manual (cold-start):** caso algum túnel fique preso sem conectar antes de conseguir rodar o updater interno, atualize a lista da PIA diretamente no volume e reinicie os túneis:
   ```bash

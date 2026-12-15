@@ -125,7 +125,7 @@ flowchart TB
   - `gluetun-us` + `flaresolverr-us` (Estados Unidos — `US East`)
   - `gluetun-nl` + `flaresolverr-nl` (Europa Continental — `DE Frankfurt`, preservando o hostname `gluetun-nl`)
   - `gluetun-uk` + `flaresolverr-uk` (Reino Unido — `UK London`)
-- **Auto-Atualização de Servidores PIA (`UPDATER_PERIOD=360h`):** Cada instância do Gluetun monta um volume persistente dedicado (`/home/ubuntu/configs/gluetun-{us,nl,uk}:/gluetun`) e atualiza automaticamente a lista de IPs da PIA a cada 15 dias, prevenindo quedas por rotação de servidores OpenVPN.
+- **Auto-Atualização de Servidores PIA (`UPDATER_PERIOD=360h` + Refresh Semanal):** Cada instância do Gluetun monta um volume persistente dedicado (`/home/ubuntu/configs/gluetun-{us,nl,uk}:/gluetun`) e conta com renovação semanal automática da lista de IPs da PIA todo domingo via `backup_configs.sh` (antes do reinício dos containers, compensando o reset diário do timer interno de 15 dias).
 - **Roteamento Dinâmico:** Os indexadores no Prowlarr são taggeados individualmente (`proxy-us`, `proxy-nl`, `proxy-uk` ou `proxy-residencial`). Se um provedor internacional bloquear determinada região, basta alternar a tag no painel sem reiniciar nenhum container.
 - **Minisservidor Anti-Bloqueio Nginx (`brazuca-proxy`):** Com `depends_on: gluetun-nl` e `network_mode: "container:gluetun-nl"`, intercepta checagens de saúde do Prowlarr para feeds específicos de séries que falham em requisições sintéticas, respondendo com falso-positivo para manter o status sempre verde sem interferir nas buscas reais.
 
@@ -192,7 +192,8 @@ flowchart TB
 
 | Componente | Agendamento | Conteúdo do Snapshot | Retenção | Procedimento de Restauração |
 |:---|:---|:---|:---|:---|
-| **☁️ Oracle VPS** | Diário às 04:00 (systemd timer) | Pasta `/home/ubuntu/configs` (Docker Compose, SQLite DBs, SSL NPM, Nginx) | 7 Dias | `tar -xzvf homelab_backup.tar.gz -C /home/ubuntu/` + `docker compose up -d` |
+| **☁️ Oracle VPS (`backup_configs.sh`)** | Diário às 04:00 (systemd timer) | `/home/ubuntu/configs` via `sudo tar` (Docker Compose, SQLite DBs, SSL NPM, chaves ASP.NET; exclui `open-webui`/caches; `rclone` 128M anti-429) | 7 Dias | `tar -xzvf homelab_backup.tar.gz -C /home/ubuntu/` + `docker compose up -d` |
+| **🤖 Open-WebUI (`backup_openwebui.sh`)** | Diário às 04:30 (`crontab`) | `/home/ubuntu/configs/open-webui` enviado para `gdrive:Homelab_Backups/OpenWebUI` (`rclone` 128M anti-429) | 7 Dias | `tar -xzvf openwebui_backup.tar.gz -C /home/ubuntu/configs/` + `docker compose up -d open-webui` |
 | **📱 Worker Android** | Semanal (Domingos às 03:00) | Raiz `/usr` e `/home` do Termux (scripts, binários, configs, SSH) | 30 Dias | Imagem Fantasma via `restore.sh` (ADB) ou `restore2.sh` (Termux) |
 
 ---
@@ -224,7 +225,8 @@ Este projeto foi integralmente concebido e desenvolvido utilizando o fluxo de **
 ├── sonarr_ids.sh                   # Custom Script do Sonarr para exportação de TVDB/TMDB IDs e título canônico estruturado (SxxExx/Season)
 ├── start_servers.sh                # Inicializador de todos os daemons e serviços do Worker
 ├── backup_termux.sh                # Automação de snapshot semanal do sistema Android
-├── backup_openwebui.sh             # Backup dedicado da base de dados do Open-WebUI
+├── backup_configs.sh               # Backup diário da VPS (sudo tar, refresh semanal PIA e rclone anti-429)
+├── backup_openwebui.sh             # Backup dedicado da base de dados do Open-WebUI (rclone anti-429)
 ├── restore.sh                      # Disaster Recovery Estratégia 1 (Restauração total via ADB shell)
 ├── restore2.sh                     # Disaster Recovery Estratégia 2 (Restauração rápida dentro do Termux)
 ├── wol-pc.py                       # Magic Packet Wake-on-LAN com bypass de VPN via wlan0

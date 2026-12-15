@@ -17,15 +17,16 @@ Toda a pasta `/home/ubuntu/configs` é backupeada. Isso inclui:
 - A configuração do servidor anti-bloqueio Nginx do Brazuca TV (`brazuca-proxy`).
 
 > [!NOTE]
-> **Pastas Ignoradas:** As pastas de `cache` e `transcodes` do Jellyfin são propositalmente ignoradas durante o backup para que o arquivo gerado seja leve (~270MB) e o upload seja rápido. Os seus filmes também não entram no backup, pois já estão seguros nativamente no Google Drive.
+> **Pastas Ignoradas:** As pastas de `open-webui` (~1,1 GiB), `jellyfin/{cache,temp,data/transcodes,data/temp}` e `bazarr/cache` são propositalmente excluídas do `backup_configs.sh` para manter o pacote principal em **~1,4 GiB** e evitar upload redundante — o Open-WebUI possui um backup dedicado separado às **04:30** (`backup_openwebui.sh`, gerando ~860 MiB em `gdrive:Homelab_Backups/OpenWebUI`). Os seus filmes também não entram no backup, pois já estão seguros nativamente no Google Drive.
 
 ### A Mecânica (Automação)
-1. **Agendamento:** Um serviço nativo do Linux (`systemd timer`) dispara o script `/home/ubuntu/scripts/backup_configs.sh` todos os dias exatamente às **04:00 da manhã** (Horário de Brasília).
-2. **Consistência Segura:** O script paralisa todos os contêineres Docker momentaneamente para evitar que bancos de dados SQLite sejam corrompidos se forem lidos no exato momento de uma gravação.
-3. **Compactação:** A pasta inteira é zipada no formato `.tar.gz`.
-4. **Religamento:** O Docker é religado instantaneamente (Downtime geral < 20 segundos).
-5. **Nuvem:** O `rclone` assume o comando e faz o upload invisível do arquivo zipado direto para o seu Google Drive na pasta `Homelab_Backups`.
-6. **Faxina:** O Rclone deleta do Google Drive qualquer backup que seja mais antigo que 7 dias, evitando que o seu armazenamento encha com lixo antigo.
+1. **Agendamento:** Um serviço nativo do Linux (`systemd timer` — `homelab-backup.timer`) dispara o script `/home/ubuntu/scripts/backup_configs.sh` todos os dias exatamente às **04:00 da manhã** (Horário de Brasília). Complementarmente, o `crontab` do usuário `ubuntu` dispara `/home/ubuntu/scripts/backup_openwebui.sh` todos os dias às **04:30**.
+2. **Renovação Semanal da PIA (Domingos):** Aos domingos, antes de parar a stack, o `backup_configs.sh` executa `qmcgaw/gluetun update -providers "private internet access" -minratio 0.5` (com `timeout 90` e fallback não-fatal) e sincroniza `private internet access.json` e `manifest.json` para os volumes `gluetun-{us,nl,uk}`, compensando o fato de o reinício diário do backup zerar o contador interno `UPDATER_PERIOD=360h`.
+3. **Consistência Segura:** O script paralisa todos os contêineres Docker momentaneamente para evitar que bancos de dados SQLite sejam corrompidos se forem lidos no exato momento de uma gravação.
+4. **Compactação com Privilégios (`sudo tar`):** A pasta `configs/` é compactada em `.tar.gz` via `sudo tar` (com `chown ubuntu:ubuntu` no arquivo gerado) para incluir sem erros de `Permission denied` arquivos pertencentes a `root`, como os certificados SSL em `configs/npm/letsencrypt/{live,archive,accounts}` e as chaves ASP.NET DataProtection de Radarr, Sonarr, Prowlarr e Jellyfin.
+5. **Religamento Garantido:** O Docker é religado instantaneamente após a compactação (mesmo em caso de falha do `tar`).
+6. **Nuvem (Blindagem Anti-429):** O `rclone copy` envia o arquivo para `gdrive:Homelab_Backups` utilizando `--drive-chunk-size 128M --tpslimit 2 --retries 5 --low-level-retries 10 --retries-sleep 30s`, reduzindo drasticamente o número de requisições à API do Google Drive a partir de IPs de datacenter e evitando erros `HTTP 429`.
+7. **Faxina:** O Rclone deleta do Google Drive backups com mais de 7 dias usando `--max-depth 1`, mantendo isoladas as retenções de `Homelab_Backups/` e `Homelab_Backups/OpenWebUI/`.
 
 ---
 
@@ -59,7 +60,8 @@ Com o arquivo `.tar.gz` em mãos, vamos desempacotar:
    ```bash
    tar -xzvf /home/ubuntu/backups/homelab_backup_DATA_AQUI.tar.gz -C /home/ubuntu/
    ```
-2. Isso criará automaticamente a pasta `/home/ubuntu/configs` com tudo lá dentro intacto.
+2. Isso criará automaticamente a pasta `/home/ubuntu/configs` com tudo lá dentro intacto (incluindo certificados SSL do NPM e chaves ASP.NET).
+   - *(Opcional — Open-WebUI)* Como o `open-webui` é backupeado separadamente às `04:30`, para restaurá-lo também, baixe o arquivo mais recente de `gdrive:Homelab_Backups/OpenWebUI` e extraia com `tar -xzvf openwebui_backup_DATA_AQUI.tar.gz -C /home/ubuntu/configs/`.
 3. Entre na pasta e ligue a infraestrutura:
    ```bash
    cd /home/ubuntu/configs
@@ -75,7 +77,7 @@ Como você mudou de máquina, a única coisa que realmente mudou foi o seu ender
 - **DuckDNS:** Se o novo servidor tiver um IP Público diferente da Oracle original, o contêiner do DuckDNS vai automaticamente atualizar seu domínio (`yourdomain.duckdns.org`) em menos de 5 minutos, apontando para a nova máquina. Apenas aguarde.
 - **Tailscale:** O Tailscale no novo servidor precisará ser logado e autenticado novamente. Rode `sudo tailscale up` na máquina nova para ingressá-la na sua malha. *Atenção:* Como o IP `100.x.x.x` da máquina nova será diferente da antiga, você deve abrir o `docker-compose.yml`, procurar onde estava o IP `100.x.x.x` antigo nas portas expostas e substituir pelo seu NOVO IP do Tailscale, rodando `docker compose up -d` em seguida para aplicar a mudança.
 - **Montagem do Google Drive:** Lembre-se de configurar a montagem contínua do Google Drive (o script de Rclone mount) no servidor novo, pois o Jellyfin precisa da pasta `/home/ubuntu/GoogleDrive` pronta para ler os filmes.
-- **Lista de servidores PIA no Gluetun (Cold-Start):** Os túneis `gluetun-*` já renovam automaticamente os IPs da PIA a cada 15 dias (`UPDATER_PERIOD=360h`) usando os volumes `/home/ubuntu/configs/gluetun-*`. Caso um túnel fique `unhealthy` com `EHOSTUNREACH` / `TLS handshake failed` após muito tempo parado (o que impede o Jellyseerr/Fladder de consultar o TMDB), force a atualização dos servidores da PIA e reinicie os túneis:
+- **Lista de servidores PIA no Gluetun (Cold-Start):** Os túneis `gluetun-*` possuem `UPDATER_PERIOD=360h` e volumes `/home/ubuntu/configs/gluetun-*`, além da **renovação semanal automática integrada ao `backup_configs.sh` todo domingo** (executada antes da parada/reinício dos contêineres, compensando o fato de o restart diário das 04:00 zerar o timer interno de 15 dias). Caso um túnel fique `unhealthy` com `EHOSTUNREACH` / `TLS handshake failed` antes da próxima janela semanal (o que impede o Jellyseerr/Fladder de consultar o TMDB), force a atualização manual dos servidores da PIA e reinicie os túneis:
   ```bash
   docker run --rm -v /home/ubuntu/configs/gluetun-us:/gluetun qmcgaw/gluetun update -providers "private internet access" -minratio 0.5
   sudo cp -a /home/ubuntu/configs/gluetun-us/servers/"private internet access.json" /home/ubuntu/configs/gluetun-us/servers/manifest.json /home/ubuntu/configs/gluetun-nl/servers/
