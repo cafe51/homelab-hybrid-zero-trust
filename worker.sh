@@ -16,7 +16,7 @@ for f in "$DIR_STAGING"/*.magnet "$DIR_STAGING"/*.torrent; do
         if [[ "$f" == *.magnet ]]; then
             HASH=$(python3 -c 'import sys,re,base64; m=re.search(r"urn:btih:([a-zA-Z0-9]+)", open(sys.argv[1]).read()); h=m.group(1).lower() if m else ""; print(base64.b32decode(h.upper()).hex().lower() if len(h)==32 else h)' "$f" 2>/dev/null)
         else
-            HASH=$(transmission-show "$f" 2>/dev/null | grep -i "Hash:" | awk '{print $2}' | tr '[:upper:]' '[:lower:]')
+            HASH=$(transmission-show "$f" 2>/dev/null | grep -iE "Hash( v1)?:" | head -n 1 | awk '{print $NF}' | tr '[:upper:]' '[:lower:]')
         fi
         
         BASENAME="${f%.*}"

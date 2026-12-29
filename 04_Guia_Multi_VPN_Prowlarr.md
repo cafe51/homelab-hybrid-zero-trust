@@ -82,6 +82,18 @@ Para garantir máxima compatibilidade e evitar que os rigorosos testes de saúde
 
 ---
 
+## Comportamento dos Indexadores `*-Torrentio` (`torrentio.yml`)
+
+A API do Torrentio aceita consultas **apenas por `IMDBID`** — ela não suporta busca por texto livre (`q`). Porém, o template Cardigann (`/home/ubuntu/configs/prowlarr/Definitions/Custom/torrentio.yml`) mantém `q` declarado em `modes` (`search: [q]`, `movie-search: [q, imdbid]`, `tv-search: [q, imdbid, season, ep]`) porque o Prowlarr e a sincronização com Radarr/Sonarr exigem `q` para validação (*Test*) e compatibilidade de capabilities.
+
+- **Fallback intencional (*Fight Club* / *Reacher*):** sempre que uma consulta chega **sem `IMDBID`** (seja uma busca manual por texto no Prowlarr, um teste via API sem token `{ImdbId:...}`, ou o fallback automático por texto do Radarr/Sonarr quando a busca por `IMDBID` retorna vazio), o `torrentio.yml` entra no bloco `else` e consulta o ID de validação (`validate_imdb_movie = tt0137523`, *Fight Club*, ou `validate_imdb_tv = tt9288030`, *Reacher*).
+- **Não é bug** e **não deve ser "corrigido" removendo `q` de `modes`** (isso arrisca quebrar o botão *Test* e o sync com Radarr/Sonarr). O Radarr/Sonarr descartam automaticamente esses resultados de validação quando ocorrem em fallback.
+- **Para testar ou buscar corretamente via API do Prowlarr:** passe os tokens estruturados no parâmetro `query`, por exemplo:
+  `type=tvsearch&query={ImdbId:tt9288030}{Season:2}{Episode:1}&categories=5000`
+- **Serialização (`requestDelay: 2`):** como os ~20 indexadores `*-Torrentio` compartilham o domínio `torrentio.strem.fun`, disparar todos ao mesmo tempo serializa as requisições com 2s de intervalo entre elas (~40s+ no total).
+
+---
+
 ## Manutenção e Atualização Automática de Servidores PIA (Gluetun)
 
 A Private Internet Access (PIA) rotaciona periodicamente os IPs dos seus servidores OpenVPN. Se a lista de servidores embutida na imagem do Gluetun ficar defasada, os túneis entram em loop de `EHOSTUNREACH` / `TLS handshake failed` (derrubando o Discovery do Jellyseerr/Fladder e os apps `*arr` que dependem do `gluetun-us`).

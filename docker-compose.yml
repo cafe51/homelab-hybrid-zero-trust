@@ -133,10 +133,13 @@ services:
   flaresolverr-residencial:
     image: ghcr.io/flaresolverr/flaresolverr:latest
     container_name: flaresolverr-residencial
+    depends_on:
+      - privoxy-residential
     environment:
       - LOG_LEVEL=info
       - TZ=${TZ:-America/Sao_Paulo}
-      - PROXY=socks5://${TAILSCALE_WORKER_IP:-100.100.100.101}:1081
+      - HTTP_PROXY=http://privoxy-residential:8118
+      - HTTPS_PROXY=http://privoxy-residential:8118
       - NO_PROXY=localhost,127.0.0.1
     restart: unless-stopped
 
@@ -157,17 +160,21 @@ services:
     restart: unless-stopped
 
   torrent-indexer:
-    image: felipemarinho97/torrent-indexer:latest
+    image: torrent-indexer:module195
+    build: /home/ubuntu/torrent-indexer-src
     container_name: torrent-indexer
+    depends_on:
+      - gluetun-uk
+      - redis
+    network_mode: "container:gluetun-uk"
     environment:
       - FLARESOLVERR_ADDRESS=http://flaresolverr-residencial:8191
+      - INDEXER_STARCK_FILMES_URL=https://starckfilmes-v39.com/
       - REDIS_ADDR=redis:6379
       - REDIS_URL=redis://redis:6379/0
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - TZ=${TZ:-America/Sao_Paulo}
-      - PROXY=socks5://${TAILSCALE_WORKER_IP:-100.100.100.101}:1081
-      - NO_PROXY=flaresolverr-residencial,flaresolverr-us,flaresolverr-nl,flaresolverr-uk,redis,localhost,127.0.0.1
     restart: unless-stopped
 
   prowlarr:

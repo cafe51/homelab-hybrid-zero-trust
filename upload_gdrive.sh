@@ -107,12 +107,16 @@ fi
 # Limpar arquivos executáveis maliciosos que possam ter vindo junto
 find "$CAMINHO_DO_ARQUIVO" -type f \( -iname "*.exe" -o -iname "*.bat" -o -iname "*.cmd" -o -iname "*.scr" -o -iname "*.lnk" -o -iname "*.url" \) -delete 2>/dev/null
 
+STAGING_GDRIVE="gdrive:Blackhole/.uploading/$TARGET_FOLDER"
 DESTINO_FINAL="$DESTINO_GDRIVE/$TARGET_FOLDER"
 
-echo "[$(date)] Iniciando upload de: $TR_TORRENT_NAME -> $TARGET_FOLDER (Bypass de VPN via SOCKS5)" >> $HOME/upload_gdrive.log
+echo "[$(date)] Iniciando upload de: $TR_TORRENT_NAME -> $TARGET_FOLDER (via staging atômico + Bypass de VPN via SOCKS5)" >> $HOME/upload_gdrive.log
 
-if HTTPS_PROXY=socks5://127.0.0.1:1081 flock $HOME/upload.lock rclone move "$CAMINHO_DO_ARQUIVO" "$DESTINO_FINAL" -P --transfers=4 --checkers=8 --drive-chunk-size=64M --multi-thread-streams=8 --multi-thread-cutoff=64M --local-no-check-updated --rc --rc-addr localhost:5575 --rc-no-auth --contimeout 15s --timeout 60s --log-file="$HOME/upload_gdrive.log"; then
-    echo "[$(date)] Upload concluido para: $DESTINO_FINAL" >> $HOME/upload_gdrive.log
+if HTTPS_PROXY=socks5://127.0.0.1:1081 flock $HOME/upload.lock bash -c '
+    rclone move "$1" "$2" -P --transfers=4 --checkers=8 --drive-chunk-size=64M --multi-thread-streams=8 --multi-thread-cutoff=64M --local-no-check-updated --rc --rc-addr localhost:5575 --rc-no-auth --contimeout 15s --timeout 60s --log-file="$4" && \
+    rclone moveto "$2" "$3" --drive-server-side-across-configs --contimeout 15s --timeout 60s --log-file="$4"
+' _ "$CAMINHO_DO_ARQUIVO" "$STAGING_GDRIVE" "$DESTINO_FINAL" "$HOME/upload_gdrive.log"; then
+    echo "[$(date)] Upload concluido e movido atomicamente para: $DESTINO_FINAL" >> $HOME/upload_gdrive.log
     transmission-remote -t "$TR_TORRENT_ID" -r
     [ -d "$CAMINHO_DO_ARQUIVO" ] && rm -rf "$CAMINHO_DO_ARQUIVO"
 else
