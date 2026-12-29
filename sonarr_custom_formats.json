@@ -920,14 +920,35 @@
         "implementationName": "Release Title",
         "infoLink": "https://wiki.servarr.com/sonarr/settings#custom-formats-2",
         "negate": false,
-        "required": false,
+        "required": true,
         "fields": [
           {
             "order": 0,
             "name": "value",
             "label": "Regular Expression",
             "helpText": "Custom Format RegEx is Case Insensitive",
-            "value": "(?i)(\\bcomando\\b|\\bbludv\\b|\\blaporte\\b|\\bbrazuca\\b|\\bondebaixa\\b|\\btorrentdosfilmes\\b|\\btorrentcatalogo\\b|\\bmicoleao\\b|\\bmico-?leao\\b|\\bstarck\\b|\\brede-?torrent\\b)",
+            "value": "(?i)(\\bcomando\\b|\\bbludv\\b|\\blaporte\\b|\\bbrazuca\\b|\\bondebaixa\\b|\\btorrentdosfilmes\\b|\\btorrentcatalogo\\b|\\bmicoleao\\b|\\bmico-?leao\\b|\\bstarck(?:filmes)?\\b|\\brede-?torrents?\\b|\\btorrentfilmeshds?\\b|\\bbaixarapido\\b|\\bbetor\\b|-sf(?=\\s*\\(|\\s*$))",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ]
+      },
+      {
+        "name": "Não Legendado / Apenas Inglês",
+        "implementation": "ReleaseTitleSpecification",
+        "implementationName": "Release Title",
+        "infoLink": "https://wiki.servarr.com/sonarr/settings#custom-formats-2",
+        "negate": true,
+        "required": true,
+        "fields": [
+          {
+            "order": 0,
+            "name": "value",
+            "label": "Regular Expression",
+            "helpText": "Custom Format RegEx is Case Insensitive",
+            "value": "(?i)(\\blegendado\\b|\\(\\s*eng\\s*\\))",
             "type": "textbox",
             "advanced": false,
             "privacy": "normal",
@@ -1935,6 +1956,55 @@
             "label": "Regular Expression",
             "helpText": "Custom Format RegEx is Case Insensitive",
             "value": "hi10p",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 22,
+    "name": "Russo Sem Áudio Original",
+    "includeCustomFormatWhenRenaming": false,
+    "specifications": [
+      {
+        "name": "Contém Russo ou Cirílico",
+        "implementation": "ReleaseTitleSpecification",
+        "implementationName": "Release Title",
+        "infoLink": "https://wiki.servarr.com/sonarr/settings#custom-formats-2",
+        "negate": false,
+        "required": true,
+        "fields": [
+          {
+            "order": 0,
+            "name": "value",
+            "label": "Regular Expression",
+            "helpText": "Custom Format RegEx is Case Insensitive",
+            "value": "[\\u0400-\\u04FF]|\\b(DVO|MVO|AVO|Dub|Дубляж|Дублированный|rus|russian)\\b",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ]
+      },
+      {
+        "name": "Não Contém Áudio Original ou Inglês",
+        "implementation": "ReleaseTitleSpecification",
+        "implementationName": "Release Title",
+        "infoLink": "https://wiki.servarr.com/sonarr/settings#custom-formats-2",
+        "negate": true,
+        "required": true,
+        "fields": [
+          {
+            "order": 0,
+            "name": "value",
+            "label": "Regular Expression",
+            "helpText": "Custom Format RegEx is Case Insensitive",
+            "value": "(?i)\\b(orig|original|original eng|orig eng|eng|english|dual|multi|fre|french|fra)\\b|\\+\\s*(orig|original|eng|fre)\\b",
             "type": "textbox",
             "advanced": false,
             "privacy": "normal",

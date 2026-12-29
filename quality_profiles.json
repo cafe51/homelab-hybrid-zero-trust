@@ -368,6 +368,21 @@
     "minUpgradeFormatScore": 1,
     "formatItems": [
       {
+        "format": 48,
+        "name": "Russo Sem Áudio Original",
+        "score": 0
+      },
+      {
+        "format": 41,
+        "name": "Comando (Naming Pattern Fix)",
+        "score": 0
+      },
+      {
+        "format": 40,
+        "name": "Tiebreaker: Alta Resolução (1080p+)",
+        "score": 0
+      },
+      {
         "format": 39,
         "name": "Tamanho: >20GB",
         "score": 0
@@ -898,6 +913,21 @@
     "minUpgradeFormatScore": 1,
     "formatItems": [
       {
+        "format": 48,
+        "name": "Russo Sem Áudio Original",
+        "score": 0
+      },
+      {
+        "format": 41,
+        "name": "Comando (Naming Pattern Fix)",
+        "score": 0
+      },
+      {
+        "format": 40,
+        "name": "Tiebreaker: Alta Resolução (1080p+)",
+        "score": 0
+      },
+      {
         "format": 39,
         "name": "Tamanho: >20GB",
         "score": 0
@@ -1164,7 +1194,7 @@
               "modifier": "none"
             },
             "items": [],
-            "allowed": true
+            "allowed": false
           },
           {
             "quality": {
@@ -1175,7 +1205,7 @@
               "modifier": "remux"
             },
             "items": [],
-            "allowed": true
+            "allowed": false
           },
           {
             "quality": {
@@ -1384,7 +1414,7 @@
               "modifier": "brdisk"
             },
             "items": [],
-            "allowed": true
+            "allowed": false
           },
           {
             "quality": {
@@ -1407,34 +1437,49 @@
     "minUpgradeFormatScore": 1,
     "formatItems": [
       {
-        "format": 39,
-        "name": "Tamanho: >20GB",
-        "score": -20000
+        "format": 48,
+        "name": "Russo Sem Áudio Original",
+        "score": -10000
+      },
+      {
+        "format": 41,
+        "name": "Comando (Naming Pattern Fix)",
+        "score": 0
+      },
+      {
+        "format": 40,
+        "name": "Tiebreaker: Alta Resolução (1080p+)",
+        "score": 1
       },
       {
         "format": 34,
         "name": "TrueHD ATMOS",
-        "score": 0
+        "score": 100
       },
       {
         "format": 35,
         "name": "TrueHD",
-        "score": 0
+        "score": 100
       },
       {
         "format": 36,
         "name": "HDR",
-        "score": 0
+        "score": 100
       },
       {
         "format": 37,
         "name": "HDR10+ Boost",
-        "score": 0
+        "score": 100
       },
       {
         "format": 38,
         "name": "DV (w/o HDR fallback)",
-        "score": 0
+        "score": 100
+      },
+      {
+        "format": 39,
+        "name": "Tamanho: >20GB",
+        "score": -20000
       },
       {
         "format": 33,
@@ -1673,7 +1718,7 @@
               "modifier": "none"
             },
             "items": [],
-            "allowed": true
+            "allowed": false
           },
           {
             "quality": {
@@ -1684,7 +1729,7 @@
               "modifier": "remux"
             },
             "items": [],
-            "allowed": true
+            "allowed": false
           },
           {
             "quality": {
@@ -1893,7 +1938,7 @@
               "modifier": "brdisk"
             },
             "items": [],
-            "allowed": true
+            "allowed": false
           },
           {
             "quality": {
@@ -1915,6 +1960,21 @@
     "cutoffFormatScore": 2000,
     "minUpgradeFormatScore": 1,
     "formatItems": [
+      {
+        "format": 48,
+        "name": "Russo Sem Áudio Original",
+        "score": -10000
+      },
+      {
+        "format": 41,
+        "name": "Comando (Naming Pattern Fix)",
+        "score": 1000
+      },
+      {
+        "format": 40,
+        "name": "Tiebreaker: Alta Resolução (1080p+)",
+        "score": 1
+      },
       {
         "format": 39,
         "name": "Tamanho: >20GB",
@@ -1963,42 +2023,42 @@
       {
         "format": 4,
         "name": "Tamanho: 600MB-1GB",
-        "score": 1
+        "score": 10
       },
       {
         "format": 5,
         "name": "Tamanho: 1GB-2GB",
-        "score": 2
+        "score": 20
       },
       {
         "format": 6,
         "name": "Tamanho: 2GB-4GB",
-        "score": 4
+        "score": 40
       },
       {
         "format": 7,
         "name": "Tamanho: 4GB-6GB",
-        "score": 5
+        "score": 50
       },
       {
         "format": 8,
         "name": "Tamanho: 6GB-8GB",
-        "score": 3
+        "score": 30
       },
       {
         "format": 9,
         "name": "Tamanho: 8GB-10GB",
-        "score": 1
+        "score": 10
       },
       {
         "format": 10,
         "name": "Tamanho: 10GB-15GB",
-        "score": -50
+        "score": -500
       },
       {
         "format": 11,
         "name": "Tamanho: 15GB-20GB",
-        "score": -90
+        "score": -900
       },
       {
         "format": 19,

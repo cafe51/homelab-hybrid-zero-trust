@@ -3746,14 +3746,35 @@
         "implementationName": "Release Title",
         "infoLink": "https://wiki.servarr.com/radarr/settings#custom-formats-2",
         "negate": false,
-        "required": false,
+        "required": true,
         "fields": [
           {
             "order": 0,
             "name": "value",
             "label": "Regular Expression",
             "helpText": "Custom Format RegEx is Case Insensitive",
-            "value": "(?i)(\\bcomando\\b|\\bbludv\\b|\\blaporte\\b|\\bbrazuca\\b|\\bondebaixa\\b|\\btorrentdosfilmes\\b|\\btorrentcatalogo\\b|\\bmicoleao\\b|\\bmico-?leao\\b|\\bstarck\\b|\\brede-?torrent\\b)",
+            "value": "(?i)(\\bcomando\\b|\\bbludv\\b|\\blaporte\\b|\\bbrazuca\\b|\\bondebaixa\\b|\\btorrentdosfilmes\\b|\\btorrentcatalogo\\b|\\bmicoleao\\b|\\bmico-?leao\\b|\\bstarck(?:filmes)?\\b|\\brede-?torrents?\\b|\\btorrentfilmeshds?\\b|\\bbaixarapido\\b|\\bbetor\\b|-sf(?=\\s*\\(|\\s*$))",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ]
+      },
+      {
+        "name": "Não Legendado / Apenas Inglês",
+        "implementation": "ReleaseTitleSpecification",
+        "implementationName": "Release Title",
+        "infoLink": "https://wiki.servarr.com/radarr/settings#custom-formats-2",
+        "negate": true,
+        "required": true,
+        "fields": [
+          {
+            "order": 0,
+            "name": "value",
+            "label": "Regular Expression",
+            "helpText": "Custom Format RegEx is Case Insensitive",
+            "value": "(?i)(\\blegendado\\b|\\(\\s*eng\\s*\\))",
             "type": "textbox",
             "advanced": false,
             "privacy": "normal",
@@ -5030,7 +5051,7 @@
             "name": "value",
             "label": "Regular Expression",
             "helpText": "Custom Format RegEx is Case Insensitive",
-            "value": "(?i)\\b(latino|lat|esp|spa|rus|hindi|ita|fre|ger|french|spanish|russian|italian|german)\\b",
+            "value": "(?i)\\b(latino|lat|esp|spa|hindi|ita|fre|ger|french|spanish|italian|german)\\b",
             "type": "textbox",
             "advanced": false,
             "privacy": "normal",
@@ -5079,7 +5100,7 @@
             "name": "value",
             "label": "Regular Expression",
             "helpText": "Custom Format RegEx is Case Insensitive",
-            "value": "\\b(ATMOS|CtrlHD|W4NK3R|DON)(\\b|\\d)",
+            "value": "\\b(ATMOS|CtrlHD|W4NK3R|HQMUX|DON|3L)(\\b|\\d)",
             "type": "textbox",
             "advanced": false,
             "privacy": "normal",
@@ -5109,7 +5130,7 @@
         ]
       },
       {
-        "name": "Not Dolby Digital Plus ",
+        "name": "Not Dolby Digital Plus",
         "implementation": "ReleaseTitleSpecification",
         "implementationName": "Release Title",
         "infoLink": "https://wiki.servarr.com/radarr/settings#custom-formats-2",
@@ -5191,6 +5212,27 @@
             "isFloat": false
           }
         ]
+      },
+      {
+        "name": "Not 5.1 Surround",
+        "implementation": "ReleaseTitleSpecification",
+        "implementationName": "Release Title",
+        "infoLink": "https://wiki.servarr.com/radarr/settings#custom-formats-2",
+        "negate": true,
+        "required": true,
+        "fields": [
+          {
+            "order": 0,
+            "name": "value",
+            "label": "Regular Expression",
+            "helpText": "Custom Format RegEx is Case Insensitive",
+            "value": "[^0-9]5[ .][0-1]\\b",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ]
       }
     ]
   },
@@ -5234,6 +5276,27 @@
             "label": "Regular Expression",
             "helpText": "Custom Format RegEx is Case Insensitive",
             "value": "\\bATMOS(\\b|\\d)",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ]
+      },
+      {
+        "name": "Not Atmos Group (non-5.1)",
+        "implementation": "ReleaseTitleSpecification",
+        "implementationName": "Release Title",
+        "infoLink": "https://wiki.servarr.com/radarr/settings#custom-formats-2",
+        "negate": true,
+        "required": true,
+        "fields": [
+          {
+            "order": 0,
+            "name": "value",
+            "label": "Regular Expression",
+            "helpText": "Custom Format RegEx is Case Insensitive",
+            "value": "^(?!.*[^0-9]5[ .][0-1]\\b).*\\b(HQMUX|W4NK3R|DON|CtrlHD|3L)\\b",
             "type": "textbox",
             "advanced": false,
             "privacy": "normal",
@@ -5318,27 +5381,6 @@
             "label": "Regular Expression",
             "helpText": "Custom Format RegEx is Case Insensitive",
             "value": "\\bDD[^a-z+]|(?<!e-)\\b(ac-?3)\\b",
-            "type": "textbox",
-            "advanced": false,
-            "privacy": "normal",
-            "isFloat": false
-          }
-        ]
-      },
-      {
-        "name": "Not RlsGrp (TrueHD only)",
-        "implementation": "ReleaseTitleSpecification",
-        "implementationName": "Release Title",
-        "infoLink": "https://wiki.servarr.com/radarr/settings#custom-formats-2",
-        "negate": true,
-        "required": true,
-        "fields": [
-          {
-            "order": 0,
-            "name": "value",
-            "label": "Regular Expression",
-            "helpText": "Custom Format RegEx is Case Insensitive",
-            "value": "\\b(CtrlHD|W4NK3R|DON)\\b",
             "type": "textbox",
             "advanced": false,
             "privacy": "normal",
@@ -5821,6 +5863,111 @@
             "advanced": false,
             "privacy": "normal",
             "isFloat": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 40,
+    "name": "Tiebreaker: Alta Resolução (1080p+)",
+    "includeCustomFormatWhenRenaming": false,
+    "specifications": [
+      {
+        "name": "Alta Resolucao",
+        "implementation": "ReleaseTitleSpecification",
+        "implementationName": "Release Title",
+        "infoLink": "https://wiki.servarr.com/radarr/settings#custom-formats-2",
+        "negate": false,
+        "required": true,
+        "fields": [
+          {
+            "order": 0,
+            "name": "value",
+            "label": "Regular Expression",
+            "helpText": "Custom Format RegEx is Case Insensitive",
+            "value": "\\b(1080p|2160p|4k)\\b",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 41,
+    "name": "Comando (Naming Pattern Fix)",
+    "includeCustomFormatWhenRenaming": false,
+    "specifications": [
+      {
+        "name": "Comando Colon Prefix",
+        "implementation": "ReleaseTitleSpecification",
+        "implementationName": "Release Title",
+        "infoLink": "https://wiki.servarr.com/radarr/settings#custom-formats-2",
+        "negate": false,
+        "required": true,
+        "fields": [
+          {
+            "order": 0,
+            "name": "value",
+            "label": "Regular Expression",
+            "helpText": "Custom Format RegEx is Case Insensitive",
+            "value": "\\b\\d{4}\\s*(?:1080[pP]|720[pP]|2160[pP]|4[kK]|3[dD])?\\s*$",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 48,
+    "name": "Russo Sem Áudio Original",
+    "includeCustomFormatWhenRenaming": false,
+    "specifications": [
+      {
+        "name": "Contém Russo ou Cirílico",
+        "implementation": "ReleaseTitleSpecification",
+        "implementationName": "Release Title",
+        "infoLink": "https://wiki.servarr.com/radarr/settings#custom-formats-2",
+        "negate": false,
+        "required": true,
+        "fields": [
+          {
+            "order": 0,
+            "name": "value",
+            "label": "Regular Expression",
+            "helpText": "Custom Format RegEx is Case Insensitive",
+            "value": "[\\u0400-\\u04FF]|\\b(DVO|MVO|AVO|Dub|Дубляж|Дублированный|rus|russian)\\b",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ]
+      },
+      {
+        "name": "Não Contém Áudio Original ou Inglês",
+        "implementation": "ReleaseTitleSpecification",
+        "implementationName": "Release Title",
+        "infoLink": "https://wiki.servarr.com/radarr/settings#custom-formats-2",
+        "negate": true,
+        "required": true,
+        "fields": [
+          {
+            "order": 0,
+            "name": "value",
+            "label": "Regular Expression",
+            "helpText": "Custom Format RegEx is Case Insensitive",
+            "value": "(?i)\\b(orig|original|original eng|orig eng|eng|english|dual|multi)\\b|\\+\\s*(orig|original|eng)\\b",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
           }
         ]
       }

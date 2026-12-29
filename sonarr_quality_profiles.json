@@ -272,6 +272,11 @@
     "minUpgradeFormatScore": 1,
     "formatItems": [
       {
+        "format": 22,
+        "name": "Russo Sem Áudio Original",
+        "score": -10000
+      },
+      {
         "format": 21,
         "name": "10bit",
         "score": 100
@@ -621,6 +626,11 @@
     "cutoffFormatScore": 2000,
     "minUpgradeFormatScore": 1,
     "formatItems": [
+      {
+        "format": 22,
+        "name": "Russo Sem Áudio Original",
+        "score": -10000
+      },
       {
         "format": 21,
         "name": "10bit",
