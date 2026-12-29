@@ -1957,7 +1957,7 @@
       }
     ],
     "minFormatScore": 1000,
-    "cutoffFormatScore": 2000,
+    "cutoffFormatScore": 1000,
     "minUpgradeFormatScore": 1,
     "formatItems": [
       {
