@@ -1,0 +1,17 @@
+[Unit]
+Description=Homelab Blackhole Pre-Import Gatekeeper (Radarr/Sonarr)
+After=network-online.target rclone-gdrive.service docker.service
+Wants=network-online.target rclone-gdrive.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/blackhole_gatekeeper
+ExecStart=/usr/bin/python3 -u /home/ubuntu/blackhole_gatekeeper/blackhole_gatekeeper.py
+Restart=always
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
