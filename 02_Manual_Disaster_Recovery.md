@@ -9,12 +9,13 @@ Este documento é o seu plano de recuperação de desastres. Se a Oracle Cloud d
 O sistema possui um backup automatizado rodando silenciosamente na sua VPS da Oracle.
 
 ### O que é salvo?
-Toda a pasta `/home/ubuntu/configs` é backupeada. Isso inclui:
+Toda a pasta `/home/ubuntu/configs` e o porteiro `/home/ubuntu/blackhole_gatekeeper` são backupeados. Isso inclui:
 - A "planta baixa" do servidor (`docker-compose.yml`).
 - Os bancos de dados e configurações internas de todos os aplicativos (Radarr, Sonarr, Prowlarr, Jellyseerr, NPM, etc).
 - Certificados SSL do Nginx Proxy Manager.
 - As listas persistentes de servidores da PIA dos 3 túneis Gluetun (`gluetun-us`, `gluetun-nl`, `gluetun-uk`).
 - A configuração do servidor anti-bloqueio Nginx do Brazuca TV (`brazuca-proxy`).
+- Os scripts e a unidade `systemd` do Porteiro Inteligente Blackhole (`/home/ubuntu/blackhole_gatekeeper/{blackhole_gatekeeper.py,normalize_media.py,blackhole-gatekeeper.service}`).
 
 > [!NOTE]
 > **Pastas Ignoradas:** As pastas de `open-webui` (~1,1 GiB), `jellyfin/{cache,temp,data/transcodes,data/temp}` e `bazarr/cache` são propositalmente excluídas do `backup_configs.sh` para manter o pacote principal em **~1,4 GiB** e evitar upload redundante — o Open-WebUI possui um backup dedicado separado às **04:30** (`backup_openwebui.sh`, gerando ~860 MiB em `gdrive:Homelab_Backups/OpenWebUI`). Os seus filmes também não entram no backup, pois já estão seguros nativamente no Google Drive.
@@ -77,6 +78,13 @@ Como você mudou de máquina, a única coisa que realmente mudou foi o seu ender
 - **DuckDNS:** Se o novo servidor tiver um IP Público diferente da Oracle original, o contêiner do DuckDNS vai automaticamente atualizar seu domínio (`yourdomain.duckdns.org`) em menos de 5 minutos, apontando para a nova máquina. Apenas aguarde.
 - **Tailscale:** O Tailscale no novo servidor precisará ser logado e autenticado novamente. Rode `sudo tailscale up` na máquina nova para ingressá-la na sua malha. *Atenção:* Como o IP `100.x.x.x` da máquina nova será diferente da antiga, você deve abrir o `docker-compose.yml`, procurar onde estava o IP `100.x.x.x` antigo nas portas expostas e substituir pelo seu NOVO IP do Tailscale, rodando `docker compose up -d` em seguida para aplicar a mudança.
 - **Montagem do Google Drive:** Lembre-se de configurar a montagem contínua do Google Drive (o script de Rclone mount) no servidor novo, pois o Jellyfin precisa da pasta `/home/ubuntu/GoogleDrive` pronta para ler os filmes.
+- **Porteiro Inteligente Blackhole (`blackhole-gatekeeper.service`):** Após extrair o backup (que restaura `/home/ubuntu/blackhole_gatekeeper/`), reinstale e ative o serviço systemd na máquina nova:
+  ```bash
+  sudo cp /home/ubuntu/blackhole_gatekeeper/blackhole-gatekeeper.service /etc/systemd/system/
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now blackhole-gatekeeper.service
+  ```
+- **Imagem local `torrent-indexer:module195`:** Se a máquina nova ainda não tiver a imagem Docker local buildada, clone o fork `https://github.com/module195/torrent-indexer.git` em `/home/ubuntu/torrent-indexer-src` e rode `cd /home/ubuntu/configs && docker compose build torrent-indexer && docker compose up -d torrent-indexer`.
 - **Lista de servidores PIA no Gluetun (Cold-Start):** Os túneis `gluetun-*` possuem `UPDATER_PERIOD=360h` e volumes `/home/ubuntu/configs/gluetun-*`, além da **renovação semanal automática integrada ao `backup_configs.sh` todo domingo** (executada antes da parada/reinício dos contêineres, compensando o fato de o restart diário das 04:00 zerar o timer interno de 15 dias). Caso um túnel fique `unhealthy` com `EHOSTUNREACH` / `TLS handshake failed` antes da próxima janela semanal (o que impede o Jellyseerr/Fladder de consultar o TMDB), force a atualização manual dos servidores da PIA e reinicie os túneis:
   ```bash
   docker run --rm -v /home/ubuntu/configs/gluetun-us:/gluetun qmcgaw/gluetun update -providers "private internet access" -minratio 0.5

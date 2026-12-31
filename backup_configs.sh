@@ -28,8 +28,10 @@ echo "Parando os conteineres Docker..."
 cd "$CONFIG_DIR" || exit 1
 docker compose stop
 
-echo "Compactando a pasta de configuracoes..."
+echo "Compactando a pasta de configuracoes e o gatekeeper..."
 cd /home/ubuntu || exit 1
+EXTRA_DIRS=()
+[ -d /home/ubuntu/blackhole_gatekeeper ] && EXTRA_DIRS+=(blackhole_gatekeeper/)
 sudo tar \
     --exclude="configs/open-webui" \
     --exclude="configs/jellyfin/cache" \
@@ -37,7 +39,7 @@ sudo tar \
     --exclude="configs/jellyfin/data/transcodes" \
     --exclude="configs/jellyfin/data/temp" \
     --exclude="configs/bazarr/cache" \
-    -czf "$BACKUP_DIR/$ARCHIVE_NAME" configs/
+    -czf "$BACKUP_DIR/$ARCHIVE_NAME" configs/ "${EXTRA_DIRS[@]}"
 TAR_RC=$?
 sudo chown ubuntu:ubuntu "$BACKUP_DIR/$ARCHIVE_NAME" 2>/dev/null || true
 

@@ -30,7 +30,7 @@ O **Zero-Trust Hybrid Homelab** é uma infraestrutura de automação de mídia e
 |:---|:---|:---|:---|
 | 🖥️ **Oracle Cloud VPS** | ARM Ampere (4 vCPU / 24GB RAM) • Ubuntu Linux | IP Público (Portas 80/443) + Tailscale Mesh (`100.x.x.x`) | Orquestração Docker: Radarr, Sonarr, Prowlarr, Bazarr, Jellyfin, Jellyseerr, Nginx Proxy Manager, 3× Gluetun VPNs, Open-WebUI. |
 | 📱 **Worker Android (Edge)** | Motorola E7 Plus (Octa-Core / 4GB RAM / 39GB HD) • Android 10 (Root / Termux) | Wi-Fi Residencial + PIA VPN (Kill Switch) + Tailscale Userspace | Downloader Transmission, Proxy Residencial SOCKS5, Smart Queue Manager (Python), Dashboard Flask de Telemetria. |
-| ☁️ **Storage Broker** | Google Drive (5TB Cloud Storage) | API Rclone Multithread | Ponte desacoplada de dados: `Fila_Downloads` (.magnet), `Downloads_Concluidos` (mídia), `Homelab_Backups` (snapshots). |
+| ☁️ **Storage Broker** | Google Drive (5TB Cloud Storage) | API Rclone Multithread | Ponte desacoplada de dados: `Fila_Downloads` (.magnet), `Staging_Import` (triagem), `Downloads_Concluidos` (fallback nativo), `Revisao_Manual` (proteção anti-Lixeira), `Homelab_Backups` (snapshots). |
 | 💻 **PC Local (Cliente/WOL)** | Desktop Intel i7 • Ubuntu Linux | Rede Local Ethernet / Tailscale | Consumo de mídia sob demanda, Wake-on-LAN via socket direto no Android e servidor HTTP (`pc-remote.py`) para desligamento remoto. |
 
 ---
@@ -54,19 +54,22 @@ flowchart TB
             Sonarr["Sonarr (Séries)"]
             Prowlarr["Prowlarr (Indexador)"]
             Bazarr["Bazarr (Legendas)"]
+            Gatekeeper["Blackhole Gatekeeper\n(systemd • Validador ManualImport API)"]
             OpenWebUI["Open-WebUI (IA Local)"]
         end
         
         subgraph ProxyStack [" Frota Multi-VPN & FlareSolverr "]
             GluetunUS["Gluetun US / NL / UK\n(Túneis VPN Isolados)"]
             FlareUS["FlareSolverr US / NL / UK"]
+            TorrentIndexer["torrent-indexer:module195\n(7 indexadores BR em gluetun-uk)"]
             BrazucaProxy["Brazuca Anti-Block Proxy\n(Nginx Health-Check Falso Positivo)"]
         end
     end
 
     subgraph StorageBroker [" ☁️ Storage & Message Broker (Google Drive) "]
-        GDriveQueue["📁 Fila_Downloads\n(.magnet + sidecar .tmdb.txt)"]
-        GDriveDone["📁 Downloads_Concluidos\n(Vídeos processados)"]
+        GDriveQueue["📁 Fila_Downloads\n(.magnet + sidecars .tmdb/.tvdb/.title)"]
+        GDriveStaging["📁 Staging_Import\n(Mídia normalizada + .homelab_meta.json)"]
+        GDriveReview["📁 Revisao_Manual\n(Extras/não reconhecidos + GATEKEEPER_REPORT)"]
         GDriveBackup["📁 Homelab_Backups\n(Snapshots de Disaster Recovery)"]
     end
 
@@ -96,9 +99,12 @@ flowchart TB
     QueueMgr -.->|Monitora & Limpa| Transmission
     QueueMgr -->|Reporta Falha Irrecuperável| Radarr & Sonarr
 
-    Transmission -->|Conclusão de Download| UploadScript["upload_gdrive.sh (flock)"]
-    UploadScript -->|Upload com Checksum MD5| GDriveDone
-    GDriveDone -->|Montagem Rclone| Jellyfin
+    Transmission -->|Conclusão de Download| UploadScript["upload_gdrive.sh (normalize_media.py + flock)"]
+    UploadScript -->|Upload atômico + .homelab_meta.json| GDriveStaging
+    GDriveStaging -->|Validação por tmdb/tvdb ID| Gatekeeper
+    Gatekeeper -->|ManualImport API| Radarr & Sonarr
+    Gatekeeper -.->|Vídeos bônus / rejeitados| GDriveReview
+    Radarr & Sonarr -->|Webhook host=jellyfin + pastas tmdbid/tvdbid| Jellyfin
     Bazarr -->|Webhook curl pós-legenda| Jellyfin
 ```
 
@@ -127,6 +133,7 @@ flowchart TB
   - `gluetun-uk` + `flaresolverr-uk` (Reino Unido — `UK London`)
 - **Auto-Atualização de Servidores PIA (`UPDATER_PERIOD=360h` + Refresh Semanal):** Cada instância do Gluetun monta um volume persistente dedicado (`/home/ubuntu/configs/gluetun-{us,nl,uk}:/gluetun`) e conta com renovação semanal automática da lista de IPs da PIA todo domingo via `backup_configs.sh` (antes do reinício dos containers, compensando o reset diário do timer interno de 15 dias).
 - **Roteamento Dinâmico:** Os indexadores no Prowlarr são taggeados individualmente (`proxy-us`, `proxy-nl`, `proxy-uk` ou `proxy-residencial`). Se um provedor internacional bloquear determinada região, basta alternar a tag no painel sem reiniciar nenhum container.
+- **Indexadores Brasileiros Isolados (`torrent-indexer:module195` em `gluetun-uk`):** Build local do fork `module195/torrent-indexer` rodando em `network_mode: "container:gluetun-uk"` (blindando buscas HTTP e *scrape* UDP de trackers com Kill Switch UK), servindo 7 indexadores nacionais no Prowlarr (`Starck Filmes`, `Rede Torrent`, `BLUDV (ru)`, `Torrent dos Filmes`, `TorrentFilmesHDs`, `BaixaRapido` e `BeTor`).
 - **Minisservidor Anti-Bloqueio Nginx (`brazuca-proxy`):** Com `depends_on: gluetun-nl` e `network_mode: "container:gluetun-nl"`, intercepta checagens de saúde do Prowlarr para feeds específicos de séries que falham em requisições sintéticas, respondendo com falso-positivo para manter o status sempre verde sem interferir nas buscas reais.
 
 ---
@@ -155,7 +162,8 @@ flowchart TB
 - **Blindagem de Dublagens Nacionais:** O indexador injeta tags no título Cardigann (`torrentio.yml`). O Custom Format `Brazuca Groups / Trackers` (`+1000` pontos) somado a `DUAL` (`+1000` pontos) atinge `+2000+` pontos, garantindo a prioridade absoluta de releases dublados limpos sobre falsos dual-audios gringos.
 - **Proteção do Armazenamento Móvel no Sonarr:** Bloqueio de Season Packs gigantes (>20GB) com a regra `Lixo: Maior que 20GB (Celular)` (`-20000` pontos), forçando o download em cascata episódio a episódio (limitados a max 100 MB/min).
 - **Webhook Instantâneo no Bazarr:** Custom Post-Processing com `curl` acionando a API do Jellyfin no exato segundo em que uma legenda é salva.
-- **Prevenção de Banimento da API do Google Drive:** Monitoramento em tempo real desativado no Jellyfin para evitar erros 403 Rate Limit, utilizando apenas Webhooks disparados pelos orquestradores ao concluir downloads.
+- **Prevenção de Banimento da API do Google Drive:** Monitoramento em tempo real desativado no Jellyfin para evitar erros 403 Rate Limit, utilizando apenas Webhooks direcionados disparados pelo Radarr e Sonarr (`host=jellyfin`) ao concluir cada importação.
+- **Proteção contra Loop de Upgrades Pós-Renomeação (`cutoffFormatScore`):** Os perfis calibram o `cutoffFormatScore` (`1000` em `Perfil Família` no Radarr/Sonarr e `100` em `Perfil Pessoal` no Sonarr) para que arquivos já importados e renomeados (sem o nome do tracker original) não entrem em loops infinitos de RSS upgrade.
 
 ---
 
@@ -171,13 +179,12 @@ flowchart TB
 
 ---
 
-### 7. 🔄 Pipeline Bidirecional de Rastreio e Importação (Blackhole & Canonical Title Bridge)
-- **O Desafio:** Em setups desacoplados de Blackhole via Google Drive, o Radarr/Sonarr apenas salva o `.magnet` sem saber o InfoHash de imediato. Além disso, no retorno, arquivos internos com nomes em cirílico, sem ano ou fora do padrão de releases costumavam ser rejeitados pelo parser do Radarr com o erro `Unknown Movie`, ficando retidos indefinidamente na pasta `Downloads_Concluidos`.
-- **A Solução Completa (Ida e Volta):**
-  1. *No Grab (Ida):* Scripts no Radarr/Sonarr (`radarr_tmdb.sh` e `sonarr_ids.sh`) geram arquivos sidecar com o ID do TMDB/TVDB (`.tmdb.txt`/`.tvdb.txt`) **e com o Título Canônico oficial formatado** (`.title.txt`). Para filmes, o formato é `Nome do Filme (Ano)` (ex: `Captain Fantastic (2016)`); para séries, o `sonarr_ids.sh` monta um identificador estruturado com temporada/episódio, qualidade, release group e caracteres sanitizados (ex: `Nome da Série - S01E05 [WEBDL-1080p]-Grupo`, `S01E05-E06` ou `Season 1 S01`, com fallback em `$sonarr_release_title` sanitizado), evitando que múltiplos episódios caiam na mesma pasta ou sejam bloqueados pelo parser do Sonarr (`Unable to parse download`).
-  2. *Na Borda (Processamento):* O `worker.sh` no Android intercepta o pacote, extrai o **InfoHash Base32** diretamente do `.magnet` e mapeia em `mappings/<HASH>.tmdb.txt` e `mappings/<HASH>.title.txt`.
-  3. *Telemetria:* A API do dashboard Flask lê `mappings/` e injeta `"tmdbId": "..."` no JSON de telemetria, permitindo pareamento imediato de posters no Fladder.
-  4. *Na Conclusão (Volta):* Ao terminar o download, o `upload_gdrive.sh` consulta o InfoHash na base local de `mappings/` e encapsula o upload na pasta canônica `Downloads_Concluidos/<Pasta_Canonica>/`. O Radarr/Sonarr lê o nome canônico da pasta, faz a correspondência automática instantânea e importa a mídia com 100% de sucesso, prevenindo retenções no Blackhole.
+### 7. 🔄 Pipeline Inteligente em 3 Camadas (Nomes, Sidecars e Porteiro Pré-Importação)
+- **O Desafio:** Em setups desacoplados de Blackhole via Google Drive, além de perder o InfoHash na ida, arquivos com espaçamento atípico (`S02 E01`), anos no título (*Blade Runner 2049*), conflitos de qualidade (`1080p Upscale - DVDRip`) ou filmes bônus embutidos em packs de séries faziam o Blackhole nativo travar com *Movie title mismatch* ou importar apenas 1 episódio e apagar a pasta inteira (enviando os demais episódios para a Lixeira do Google Drive). Além disso, pastas sem ID explícito no Jellyfin podiam gerar identificações erradas (*O Retorno (2024)* → *O Retorno do Rei*; *Blade Runner 2099* → ano `2099`).
+- **A Solução em 3 Camadas:**
+  1. **Camada 1 — IDs Explícitos nas Pastas (Radarr/Sonarr → Jellyfin):** Templates nativos `{Movie Title} ({Release Year}) [tmdbid-{TmdbId}]` (Radarr) e `{Series Title} ({Series Year}) [tvdbid-{TvdbId}]` (Sonarr), garantindo correspondência exata no Jellyfin desde o primeiro scan.
+  2. **Camada 2 — Normalização na Borda (`normalize_media.py` + `.homelab_meta.json`):** No `grab`, `radarr_tmdb.sh` e `sonarr_ids.sh` gravam `.tmdb.txt`, `.tvdb.txt` e `.title.txt` (capturados pelo `worker.sh` em `mappings/<HASH>.*`, com suporte a `Hash v1:` do Transmission 4.x). Ao concluir o download, `upload_gdrive.sh` executa `normalize_media.py` — removendo prefixos de trackers (`www.UIndex.org -`, `COMANDO.TO -`, `[TGx]`), normalizando `S02 E01` / `S02_E01` / `2x01` / `Season 2 Episode 1` → `S02E01`, corrigindo `1080p + DVDRip` e renomeando legendas em pareamento (preservando tags de Custom Formats) — e entrega o pacote + `.homelab_meta.json` atomicamente em `Blackhole/Staging_Import/`.
+  3. **Camada 3 — Porteiro Inteligente na VPS (`blackhole-gatekeeper.service`):** Serviço `systemd` leve (`blackhole_gatekeeper.py`, ~12 MB RAM) que monitora `Blackhole/Staging_Import`, reaplica normalização idempotente, consulta `/api/v3/manualimport` do Radarr/Sonarr usando os IDs exatos (`tmdb_id`/`tvdb_id`) e dispara o comando `ManualImport` (`importMode: Move`) apenas para os vídeos válidos (ignorando *title mismatch* em filmes quando o `tmdb_id` é exato, mas respeitando bloqueios reais de Custom Format/upgrade). Qualquer vídeo bônus ou não reconhecido **nunca vai para a Lixeira** — é preservado em `Blackhole/Revisao_Manual/` acompanhado de um `GATEKEEPER_REPORT.txt` explicando o motivo exato. (`Blackhole/Downloads_Concluidos` permanece funcional como fallback nativo.)
 
 ---
 
@@ -192,7 +199,7 @@ flowchart TB
 
 | Componente | Agendamento | Conteúdo do Snapshot | Retenção | Procedimento de Restauração |
 |:---|:---|:---|:---|:---|
-| **☁️ Oracle VPS (`backup_configs.sh`)** | Diário às 04:00 (systemd timer) | `/home/ubuntu/configs` via `sudo tar` (Docker Compose, SQLite DBs, SSL NPM, chaves ASP.NET; exclui `open-webui`/caches; `rclone` 128M anti-429) | 7 Dias | `tar -xzvf homelab_backup.tar.gz -C /home/ubuntu/` + `docker compose up -d` |
+| **☁️ Oracle VPS (`backup_configs.sh`)** | Diário às 04:00 (systemd timer) | `/home/ubuntu/configs` + `/home/ubuntu/blackhole_gatekeeper` via `sudo tar` (Docker Compose, SQLite DBs, SSL NPM, chaves ASP.NET, Gatekeeper; exclui `open-webui`/caches; `rclone` 128M anti-429) | 7 Dias | `tar -xzvf homelab_backup.tar.gz -C /home/ubuntu/` + `docker compose up -d` + `systemctl enable --now blackhole-gatekeeper` |
 | **🤖 Open-WebUI (`backup_openwebui.sh`)** | Diário às 04:30 (`crontab`) | `/home/ubuntu/configs/open-webui` enviado para `gdrive:Homelab_Backups/OpenWebUI` (`rclone` 128M anti-429) | 7 Dias | `tar -xzvf openwebui_backup.tar.gz -C /home/ubuntu/configs/` + `docker compose up -d open-webui` |
 | **📱 Worker Android** | Semanal (Domingos às 03:00) | Raiz `/usr` e `/home` do Termux (scripts, binários, configs, SSH) | 30 Dias | Imagem Fantasma via `restore.sh` (ADB) ou `restore2.sh` (Termux) |
 
@@ -220,7 +227,11 @@ Este projeto foi integralmente concebido e desenvolvido utilizando o fluxo de **
 ├── worker.sh                       # Sincronizador de magnets/sidecars e resolvedor de InfoHash
 ├── loop.sh                         # Loop infinito do orquestrador de borda (executado via tmux)
 ├── vpn_watchdog.sh                 # Watchdog de auto-cura escalonada da PIA VPN (L1 force-stop, L2 Wi-Fi, L3 bounce AR↔BR e refresh semanal)
-├── upload_gdrive.sh                # Gatilho pós-download com auto-extração (7z), validação de vídeo, lock (flock) e envio MD5
+├── upload_gdrive.sh                # Gatilho pós-download com auto-extração (7z), normalização, .homelab_meta.json, flock e envio MD5
+├── normalize_media.py              # Normalizador idempotente de nomes de vídeo/legenda (S02 E01 -> S02E01, limpeza de trackers)
+├── blackhole_gatekeeper.py         # Porteiro inteligente na VPS: valida Staging_Import via API ManualImport e protege extras em Revisao_Manual
+├── blackhole-gatekeeper.service    # Unidade systemd do Gatekeeper na Oracle VPS
+├── GEMINI.md                       # Guia rápido e armadilhas operacionais do repositório para agentes de IA
 ├── radarr_tmdb.sh                  # Custom Script do Radarr para exportação de TMDB ID e título canônico
 ├── sonarr_ids.sh                   # Custom Script do Sonarr para exportação de TVDB/TMDB IDs e título canônico estruturado (SxxExx/Season)
 ├── start_servers.sh                # Inicializador de todos os daemons e serviços do Worker
